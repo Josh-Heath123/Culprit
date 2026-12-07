@@ -1382,31 +1382,39 @@ patch:
   in a different case from the model's canonical (lower-case) name is
   refused on upload rather than matched. It fails closed.
 
-## The dashboard's Caddy is built from source, and pinned by hand
+## The dashboard's Caddy is built from source, from a committed module graph
 
 The `frontend` image no longer ships the `caddy` binary from the published
 `caddy:2-alpine` image. On 2026-09-11 that binary carried 12 CRITICAL/HIGH
 CVEs (Go stdlib, `golang.org/x/crypto`, `golang.org/x/net`, grpc) with no
 newer upstream image to move to, so `frontend/Dockerfile` rebuilds the same
-Caddy release with `xcaddy` on the Go toolchain `cli/` uses, with those
-three modules pinned forward by `--replace`.
+Caddy release on the Go toolchain `cli/` uses, with the modules behind
+their fixes pinned forward by `replace`.
 
-The cost is that Caddy security fixes no longer arrive by themselves. A
-new Caddy release, or a new CVE in a module it depends on, reaches the
-image only when someone bumps `CADDY_VERSION` or a `--replace` line. The
-image scan in CI is what tells you it is time, and `.trivyignore` is not
-the answer when it does. The `--replace` pins also override whatever
-versions the Caddy release itself asked for, so a pin that is later
-*older* than Caddy's own requirement would silently downgrade it —
-drop each pin once the Caddy release you are on already satisfies it.
+Since Phase 44 batch 4 (F44-093) it builds from a module graph committed in
+`frontend/caddy/`: the `go.mod`, `go.sum` and `main.go` that `xcaddy` v0.4.7
+generated once for Caddy v2.11.7, built with `go build -mod=readonly` and
+xcaddy's own flags. Go asks the checksum database (`sum.golang.org`) only
+for a module missing from `go.sum`, and `-mod=readonly` turns a missing
+entry into a failed build rather than a fetch, so an outage of that service
+no longer fails the image build, the quickstart or e2e (as it did on
+`main`'s run 45425513632). **The module proxy (`proxy.golang.org`) is still
+needed**: the modules themselves are downloaded at build time, and an outage
+of the proxy still fails the build. Vendoring the graph would remove that
+too, and was judged not worth its size.
 
-The pin set therefore changes with each bump, and the list above is a
-snapshot of 2026-09-11, not the current one. As of 2026-11-03 the image
-builds Caddy v2.11.7, whose own `go.mod` satisfies the original
-`x/crypto` and grpc pins (both dropped), and pins only `golang.org/x/net`
-v0.60.0 and `github.com/go-jose/go-jose/v4` v4.1.6. `frontend/Dockerfile`
-is the record of what is pinned and why. To see what a release asks for
-before deciding a pin, read its `go.mod`
+The cost is that Caddy security fixes do not arrive by themselves.
+Dependabot opens a weekly pull request moving `frontend/caddy/`'s modules
+(`.github/dependabot.yml`), which must pass `gate` like any other; the image
+scan in CI is what tells you a fix is due, and `.trivyignore` is not the
+answer when it does. A `replace` also overrides whatever version the Caddy
+release itself asks for, so a pin that is later *older* than Caddy's own
+requirement would silently downgrade it: drop each pin once the Caddy
+release you are on already satisfies it. As of 2026-12-07 the graph builds
+Caddy v2.11.7 with `golang.org/x/net` v0.62.0 and
+`github.com/go-jose/go-jose/v4` v4.1.6 replaced; `frontend/caddy/go.mod` is
+the record of what is pinned, and `frontend/Dockerfile` says why. To see
+what a release asks for before deciding a pin, read its `go.mod`
 (`go mod download -json github.com/caddyserver/caddy/v2@<version>`).
 
 ## SARIF annotations on Culprit's own pull requests

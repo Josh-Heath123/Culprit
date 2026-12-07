@@ -6,7 +6,12 @@
 # comment (scripts/tests/test_ci_workflow.py holds it); Dependabot moves both
 # together. Weekly, every update in one pull request, which must pass `gate`
 # like any other. No other ecosystem's version updates (security updates are
-# a repository setting, the owner's).
+# a repository setting, the owner's), with one exception below.
+#
+# Phase 44 batch 4 (F44-093): the dashboard's Caddy is built from the module
+# graph committed in frontend/caddy/ (go.mod and go.sum, generated once by
+# xcaddy), with -mod=readonly. Nothing else moves it, so Dependabot does:
+# weekly, every update in one pull request, which must pass `gate`.
 version: 2
 updates:
   - package-ecosystem: github-actions
@@ -15,5 +20,13 @@ updates:
       interval: weekly
     groups:
       github-actions:
+        patterns:
+          - "*"
+  - package-ecosystem: gomod
+    directory: /frontend/caddy
+    schedule:
+      interval: weekly
+    groups:
+      caddy-build:
         patterns:
           - "*"
