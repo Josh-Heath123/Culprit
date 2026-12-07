@@ -332,6 +332,17 @@ func runVerify(ctx context.Context, in verifyInput) (model.Verification, error) 
 	if err := record.Check(investigation); err != nil {
 		return model.Verification{}, err
 	}
+	// Nothing was measured, so nothing can be measured again (F44-091):
+	// said here, in the user's terms, before the verification is built and
+	// refused for re-running nothing.
+	if len(investigation.Readings) == 0 {
+		return model.Verification{}, fmt.Errorf(
+			"nothing to measure again: investigation %s recorded no readings, so there is nothing to "+
+				"compare once the change is made (its walk, from %s in %s, placed no probe). To verify a fix, "+
+				"run culprit diagnose again where its probes can reach the system, naming the component it runs "+
+				"inside with --from, and verify the investigation that gives",
+			investigation.ID, vantageWords(record.Vantage), record.Environment)
+	}
 	// The vantage is the diagnosis's: an edge, a token or a process
 	// environment measured from anywhere else is a different measurement,
 	// and could pass where nothing was fixed.

@@ -1417,6 +1417,20 @@ the record of what is pinned, and `frontend/Dockerfile` says why. To see
 what a release asks for before deciding a pin, read its `go.mod`
 (`go mod download -json github.com/caddyserver/caddy/v2@<version>`).
 
+## An investigation with no readings cannot be verified
+
+`culprit verify` measures again what the investigation measured. When the
+walk placed no probe (a partial diagnosis that stopped before its first
+reading, for example a symptom on a component with nothing to walk from
+where the binary ran), there is nothing to measure again. Since Phase 44
+batch 5 (F44-091) verify says that, says the investigation recorded no
+readings, and says to run `culprit diagnose` again where its probes can
+reach the system (`--from` naming the component it runs inside) and verify
+that investigation. It exits 2, as before: it could not run. It no longer
+reports this as its own verification failing to validate. No verdict is
+given, `inconclusive` included: a verdict would be a judgement on
+measurements that do not exist.
+
 ## An MCP answer over 40,000 bytes leaves out whole items
 
 `culprit mcp` bounds each answer at 40,000 bytes of serialized JSON
