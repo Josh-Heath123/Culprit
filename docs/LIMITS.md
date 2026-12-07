@@ -1635,8 +1635,13 @@ test — may link none of them, so the packages that *compute findings*
 still cannot open a socket. Since Phase 44 batch 4 (F44-045) the packages
 under `cmd/` are held too, by their own imports only: a main package links
 everything below it, and cobra alone links `net`, so what a command may not
-do is import `net`, `net/http` or `crypto/tls` itself. And an error from
-`go list` now fails the test instead of skipping it. `internal/probe` is the one package permitted
+do is import a standard-library package that is, or links, `net`,
+`net/http` or `crypto/tls` (since batch 5, F44-095, by what it links: so
+`net/rpc` and `net/smtp` fail too). A third-party package a command
+imports is not held by this: cobra links `net` by design, and a new
+third-party import into `cmd/` is a dependency change, raised before it is
+added. And an error from `go list` now fails the test instead of skipping
+it. `internal/probe` is the one package permitted
 a client, its
 client has no method that can send a body or use a verb other than `GET`
 and `OPTIONS`, and none of it runs without a grant. But the honest
