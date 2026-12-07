@@ -11,8 +11,11 @@ import { go, open, state } from "../e2e/fixtures.ts";
 /** The dashboard's screens, for the review to judge (Phase 44 batch 5,
  * decision 2; docs/FIELD_READINESS_PLAN.md §4.7). Evidence, not a check:
  * nothing here fails on what it sees, with one exception: a state that
- * answered none of the /api/ requests the populated page made was never
- * drawn (its picture is the populated one), and that fails the run. It renders every route in
+ * answered none of the /api/ requests the populated page made, and whose
+ * picture is byte for byte the populated one at every width, was never
+ * drawn, and that fails the run. (Answering nothing alone is not enough:
+ * a request an earlier page made under the same state, still held, is
+ * one the page reuses rather than makes again.) It renders every route in
  * src/routes/ at 390, 768 and 1440 px wide, in five states, and records
  * beside each screenshot what a picture cannot show: console errors,
  * horizontal overflow, and text below WCAG 2.2 AA contrast.
@@ -267,7 +270,8 @@ async function shoot(
   errors: string[],
   note?: string,
   apiRequests?: number,
-): Promise<void> {
+): Promise<boolean> {
+  let samePicture = true;
   for (const width of WIDTHS) {
     await page.setViewportSize({ width, height: 900 });
     await page.waitForTimeout(250);
@@ -278,6 +282,7 @@ async function shoot(
     const key = `${screen.name}--${width}`;
     if (how === "populated") populatedPictures.set(key, picture);
     const populatedPicture = populatedPictures.get(key);
+    samePicture = samePicture && populatedPicture !== undefined && picture.equals(populatedPicture);
     record({
       file,
       route: screen.name,
@@ -293,6 +298,7 @@ async function shoot(
       ...(how !== "populated" && populatedPicture ? { samePictureAsPopulated: picture.equals(populatedPicture) } : {}),
     });
   }
+  return samePicture;
 }
 
 test.describe.configure({ mode: "serial" });
@@ -407,16 +413,18 @@ test("every route, every state, three widths", async ({ browser }, testInfo) => 
       await go(page, screen.path());
       await settle(page, () => inFlight, how);
       const made = how === "populated" ? apiRequests : stateAnswers;
+      const samePicture = await shoot(page, screen, how, errors, undefined, made);
       if (how === "populated") populatedRequests.set(screen.name, made);
-      else if (made === 0 && (populatedRequests.get(screen.name) ?? 0) > 0) notDrawn.push(`${screen.name}--${how}`);
-      await shoot(page, screen, how, errors, undefined, made);
+      else if (made === 0 && samePicture && (populatedRequests.get(screen.name) ?? 0) > 0) {
+        notDrawn.push(`${screen.name}--${how}`);
+      }
     }
     if (how !== "populated") await page.unroute(API, handler);
     for (const route of held) await route.abort().catch(() => undefined);
     inFlight = Math.max(0, inFlight);
   }
   await context.close();
-  expect(notDrawn, "states that answered none of the page's /api/ requests, so were never drawn").toEqual([]);
+  expect(notDrawn, "states that answered none of the page's /api/ requests and look exactly as populated: never drawn").toEqual([]);
 });
 
 /** The first incident the incidents page is sent, read from its own
