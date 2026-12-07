@@ -30,8 +30,19 @@ x-demo: &demo
     dockerfile: demo-services/Dockerfile
   image: culprit-faults-demo:local
 
+# Every service's logs rotate (F44-071, Phase 44 batch 6a): Docker's
+# default json-file driver otherwise keeps a container's whole output for as
+# long as the container exists. 3 files of 10 MB each, per container.
+# scripts/tests/test_compose_logging.py holds every compose file to it.
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
 services:
   order-service:
+    logging: *logging
     <<: *demo
     command: uvicorn order_service.main:app --host 0.0.0.0 --port 8001
     # Phase 33 part 2's agent scenario runs `culprit agent` in here. This
@@ -50,6 +61,7 @@ services:
       INVENTORY_TOKEN: ${INVENTORY_TOKEN:?the fault library mints this}
 
   inventory-service:
+    logging: *logging
     <<: *demo
     command: uvicorn inventory_service.main:app --host 0.0.0.0 --port 8002
     environment:
@@ -72,6 +84,7 @@ services:
         condition: service_completed_successfully
 
   payments-service:
+    logging: *logging
     <<: *demo
     command: uvicorn payments_service.main:app --host 0.0.0.0 --port 8003
     environment:
@@ -89,6 +102,7 @@ services:
   # recreated by the healthy layer, so the million seeded rows are seeded
   # once.
   postgres:
+    logging: *logging
     image: postgres:16-alpine
     command: ["postgres", "-c", "shared_preload_libraries=pg_stat_statements"]
     environment:
@@ -107,6 +121,7 @@ services:
       retries: 3
 
   inventory-db-setup:
+    logging: *logging
     <<: *demo
     command: python -m inventory_service.setup_db
     environment:
@@ -123,6 +138,7 @@ services:
   # pg_read_all_stats for the statement window, SELECT on products so a
   # statement can be planned. It reads no row: the plan is never executed.
   culprit-reader-setup:
+    logging: *logging
     image: postgres:16-alpine
     environment:
       PGPASSWORD: faults-postgres-password
@@ -150,6 +166,7 @@ services:
   # The list route's traffic and nothing else: the order faults are judged
   # on POST /orders placed by the harness, which this must not disturb.
   load-generator:
+    logging: *logging
     <<: *demo
     command: python load_generator.py
     environment:

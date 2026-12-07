@@ -2051,6 +2051,28 @@ an image built any other way says `unknown`. Anyone who can reach the
 dashboard can read both, which tells them which release, and so which
 known defects, the install runs.
 
+## What the control plane logs, where, and how much is kept
+
+Every service writes its log to its container's stdout and stderr, and
+nowhere else: nothing in the control plane writes a log file. The API
+writes one JSON line per request (`http_request`: method, path without its
+query string, status, duration and the body's declared size; never a body
+or a header), plus a line at each refusal for authentication or a rate
+limit, stamped with the trace's id; spans go to Tempo when an OTLP endpoint
+is configured. The worker logs to stdout as well. Read them with
+`docker compose logs <service>`.
+
+Since Phase 44 batch 6a (F44-071), every service in every compose file
+this repository runs (`infra/`, `deploy/agent/`, the demo stack in
+`demo-services/faults/`) keeps its logs with Docker's `json-file` driver,
+in at most 3 files of 10 MB each per container (`x-logging` at the top of
+each file), so about 30 MB per container at most and the oldest lines are
+lost first. `scripts/tests/test_compose_logging.py` holds every compose
+file it finds to that, except two fixtures under `cli/testdata/` that are
+read as input and never run. A host that ships Docker's logs elsewhere
+(a logging driver set in `daemon.json`) is overridden by these settings
+for these services; change `x-logging` to keep shipping them.
+
 ## On Windows, every `just` recipe needs Git Bash
 
 The justfile runs its recipes in `bash` (`set shell := ["bash", "-uc"]`),

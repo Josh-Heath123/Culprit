@@ -3,8 +3,19 @@
 
 name: signalstack
 
+# Every service's logs rotate (F44-071, Phase 44 batch 6a): Docker's
+# default json-file driver otherwise keeps a container's whole output for as
+# long as the container exists. 3 files of 10 MB each, per container.
+# scripts/tests/test_compose_logging.py holds every compose file to it.
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
 services:
   postgres:
+    logging: *logging
     image: timescale/timescaledb-ha:pg16
     restart: unless-stopped
     environment:
@@ -23,6 +34,7 @@ services:
       retries: 10
 
   redis:
+    logging: *logging
     image: redis:7-alpine
     restart: unless-stopped
     ports:
@@ -36,6 +48,7 @@ services:
       retries: 10
 
   tempo:
+    logging: *logging
     image: grafana/tempo:2.6.0
     restart: unless-stopped
     command: ["-config.file=/etc/tempo.yaml"]
@@ -53,6 +66,7 @@ services:
       retries: 20
 
   grafana:
+    logging: *logging
     image: grafana/grafana:11.3.0
     restart: unless-stopped
     environment:

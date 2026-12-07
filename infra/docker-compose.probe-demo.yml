@@ -54,8 +54,19 @@
 # forward to 127.0.0.1:8001 — even with a second network attached and given
 # gw_priority — so the host's health probe of order-service stops passing
 # and the criterion's "both health probes stay pass" cannot hold.
+# Every service's logs rotate (F44-071, Phase 44 batch 6a): Docker's
+# default json-file driver otherwise keeps a container's whole output for as
+# long as the container exists. 3 files of 10 MB each, per container.
+# scripts/tests/test_compose_logging.py holds every compose file to it.
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
 services:
   postgres:
+    logging: *logging
     ports:
       - "127.0.0.1:55432:5432"
 
@@ -67,10 +78,12 @@ services:
   # run on, an Apache inside WSL answered every request with its own 404,
   # which the probe correctly reported as `fail`).
   api:
+    logging: *logging
     ports:
       - "127.0.0.1:18000:8000"
 
   order-service:
+    logging: *logging
     ports:
       - "127.0.0.1:8001:8001"
     volumes:
@@ -78,6 +91,7 @@ services:
       - ../demo-services/culprit.yaml:/opt/culprit-manifest/culprit.yaml:ro
 
   inventory-service:
+    logging: *logging
     ports:
       - "127.0.0.1:8002:8002"
     volumes:
@@ -85,5 +99,6 @@ services:
       - ../demo-services/culprit.yaml:/opt/culprit-manifest/culprit.yaml:ro
 
   payments-service:
+    logging: *logging
     ports:
       - "127.0.0.1:8003:8003"
