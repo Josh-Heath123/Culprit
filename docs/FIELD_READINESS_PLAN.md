@@ -91,6 +91,9 @@ difference (handoff §6).
   capability and no database grant.
 - **Never edit an applied migration.** A schema change gets a new migration,
   round-trip tested.
+  The one exception (Q50, 2026-12-07): a check added before a migration's
+  first change, which only stops it with a clearer message, leaving every
+  path on which it succeeded unchanged.
 - **Ask before adding anything.** Raise any new dependency, service or tool
   first (§6), and prefer the standard library and what is already in the
   lockfiles.
@@ -1497,11 +1500,26 @@ F44-093  Every image build depends on sum.golang.org being up
   outage of the Go checksum database fails the quickstart, e2e and the image
   build. Proposed (for the review): vendor or cache Caddy's module graph, or
   a sum-database policy; not a retry.
+
+F44-094  "Only RAG reaches Voyage" does not hold the narrator
+  Added by the review of batch 4 (2026-12-07); batch 5.
+  Area: tests · Severity: S4 · Evidence: VERIFIED · Where: worker/pyproject.toml ·
+  Shown by: `import voyageai` planted in app/narrate/__init__.py; lint-imports
+  kept all 8 contracts. The contract's sources omit app.narrate.
+
+F44-095  A command may import any network package but the three named
+  Added by the review of batch 4 (2026-12-07); batch 5.
+  Area: tests · Severity: S4 · Evidence: VERIFIED ·
+  Where: cli/cmd/culprit/check_test.go (TestTheNetworkBoundaryIsAnAllowlist) ·
+  Shown by: `import _ "net/rpc"` planted in cmd/culprit; the test passed.
+  net/rpc links net. The check on commands matches net, net/http and
+  crypto/tls by name.
 ```
 
-Every number from F44-001 to F44-093 is used once; numbers follow the
+Every number from F44-001 to F44-095 is used once; numbers follow the
 order the findings were drafted, so a few S3 and S4 entries sit out of
-numeric order in their block. F44-093 was added in batch 3.
+numeric order in their block. F44-093 was added in batch 3, and F44-094
+and F44-095 by the review of batch 4.
 
 ### Coverage record
 
@@ -2171,6 +2189,212 @@ tests; confirm it with `go test -cover`. Branch `phase-44-b4`, from
 - weaken a gate to make its mutation test pass, or mark a test skipped or to
   fail;
 - change the Caddy version, its plugins, or any action's version;
+- change the fault library's expectations: if an outcome changes, stop and
+  raise it;
+- publish, release or deploy anything beyond what `main`'s push run already
+  does, or touch the ruleset.
+
+### Review of batch 4 — gates that are gates, merged as `d88008d` (PR #80), 2026-12-07
+
+**Signed off.** Each gate the audit found hollow now fails when what it guards
+breaks: the walk's two survivors, the paths around the boundaries, four gates
+with no red test, the security-doc checker, and the Caddy build, which no
+longer asks `sum.golang.org`. Two smaller gaps of the same kind were found
+here and go to batch 5 (F44-094, F44-095).
+
+**CI.** Read by id from GitHub's API:
+- 47825745104 on `a0bdbc5` (the merge result) and 47828621932 on `3d11e76`
+  (the report): success on every job; `publish` and `deploy` skipped, as on
+  every pull request. The fault library's results are unchanged in all four
+  shards.
+- `main`'s push run 47848080121 on `d88008d`: success on every job (28;
+  `deploy` and the two stages' skipped halves skipped), `narration-parity` and
+  `gate` included. `gate` finished at 17:15:06 and all five `publish` jobs
+  started at 17:15:09, after it; the frontend image was built from the
+  committed module graph.
+- **Step 0** read 45800399101 by id: `gate` finished at 10:31:59 and every
+  `publish` job started at 10:32:01 or later. F44-008 holds.
+- **Every commit is Verified** by GitHub's API (13 of 13), and `103c374`'s
+  tree is exactly the review patch's.
+- Dependabot opened #81 (Caddy 2.11.7 to 2.11.9 in `frontend/caddy`) within a
+  minute of the merge: F44-093's update path works.
+
+**Verified here,** on `d88008d` (Go 1.27.0):
+- The eight new script test files: 115 passed. `go test ./internal/isolate/`:
+  ok. `go test -cover ./internal/render/`: 51.4%, so F44-082 is closed.
+  `lint-imports`: 8 kept. The security-doc checker: 48 claim rows, 87
+  references, none skipped.
+- The network allowlist test failed here at first, because `go list` could not
+  reach `go.yaml.in`. Before F44-045 it would have skipped and passed. It
+  passed once that module came from GitHub.
+- The precondition in `d1e5b9c3a7f2` was run on a real Postgres 16: for a role
+  without CREATE on the database it answers no, and Postgres refuses `CREATE
+  EXTENSION btree_gist`; for the database's owner it answers yes, and the
+  extension is created. It predicts Postgres exactly.
+- **Mutations of its own, each restored:**
+  - red: ISO1 and ISO2 again, and ISO3, a pass that rules out without citing
+    the reading;
+  - red: a Go test the threat model names marked `t.Skip`, and a Python one
+    marked `skipif`;
+  - red: `from http import client` in `app.anomaly`; a package under
+    `internal/` that does not load;
+  - red: the Caddy build without `-mod=readonly`, and without `go.sum` copied
+    in;
+  - **survived:** `import voyageai` in `app.narrate`, because "only RAG
+    reaches Voyage" does not list the narrator (F44-094);
+  - **survived:** `import _ "net/rpc"` in `cmd/culprit`, because a command's
+    own imports are checked against three exact names, and `net/rpc` links
+    `net` (F44-095).
+- Not reproduced here: the build failing at once on a missing `go.sum` line,
+  since this workspace cannot download Caddy's modules at all. The run's
+  logged mutation and CI's read-only build stand for it.
+
+**The run's decisions, accepted:**
+- The self-check counts the committed Caddy modules as the dashboard's
+  dependencies (164 subjects, unverifiable). That is true of the image, so it
+  stays, and the README's figures are CI's.
+- Phase 43's Dependabot test amended to the F44-093 ruling: still exact, the
+  two entries and nothing else.
+- `SECURITY.md`'s two rows: one claim now names its four tests, and one limit
+  became a paragraph.
+- F44-007's diagnostics stay UNTESTED against a real cluster until the guard
+  next fires. Each of the four is tested with stubs.
+
+**Q50, ruled: the edit to `d1e5b9c3a7f2` stands.** The rule against editing an
+applied migration exists so that a database's recorded revision always means
+the same schema. This edit changes no statement on any path where the
+migration succeeded. It adds one read-only query before the first change, and
+it turns a traceback into a message on the path where the migration already
+failed and changed nothing.
+- No new migration could do it, because the failure is inside this one, before
+  any later migration runs. A general check in `env.py` would run before every
+  migration for one migration's need.
+- §2's rule now carries the exception, and only this exception: a check added
+  before a migration's first change, which only stops it with a clearer
+  message, leaving every path on which it succeeded unchanged. The round trip
+  stays tested in CI.
+
+**Findings placed (none had a batch):** all four go to batch 6, with the
+first-run and quickstart work. Ruled now, so batch 6's brief only carries
+them:
+- **F44-085:** `infra/docker-compose.yml` publishes every port on 127.0.0.1
+  only.
+- **F44-086:** the API refuses to start with a `JWT_SECRET_KEY` shorter than
+  32 bytes. HS256 requires a key of at least 256 bits (RFC 7518, section 3.2).
+  That refuses `api/.env.example`'s placeholder by its length, never by a list
+  of names. CI's own keys are checked against it first.
+- **F44-088:** the frontend image runs Caddy as a user other than root,
+  keeping port 80 through a file capability set in the build stage (`setcap`
+  there only, approved), so no published port moves.
+- **F44-092:** the password line stays. Q41 decided it: the quickstart shows
+  it at the end, locally only, and under CI it names the file instead.
+  F44-070's "what is safe to attach to a bug report" names that line.
+  `curlimages/curl` is pinned by digest, where Dependabot can keep it current
+  if such a place exists; otherwise LIMITS says it is updated by hand.
+
+**Rulings for batch 5:**
+- **F44-035 and F44-018, one convention for exit codes.** 0: it ran, and the
+  result is clean. 1: it ran, and the result is one a pipeline should stop on.
+  2: it could not run. 3: it ran, but nothing was checked. A check that
+  compared nothing is not clean, and saying so is criterion 2 of §1. No
+  release has been cut, so changing a code now costs one line in UPGRADING.
+- **F44-075, half withdrawn.** The answer is sent twice because the MCP
+  specification asks a tool that returns structured content to also return it
+  as serialized JSON text, for older clients, and some clients pass only the
+  text to the model. That stays. The bound is the real defect. It is set from
+  the clients' documented limits, not from a measurement of ours: Claude Code
+  warns over 10,000 tokens and saves text over 50,000 characters to a file.
+
+### Batch 5 — the interface (brief, 2026-12-07)
+
+**Findings:** F44-018, -032, -033, -034, -035, -073, -074, -075, -076 and
+-091; the dashboard's screens, which part 1 could not render (§4.7); F44-094
+and F44-095, found by the review of batch 4. Branch `phase-44-b5`, from
+`origin/main`; its first commit is this review.
+
+**Decided:**
+1. **Step 0.** Confirm `main`'s push run 47848080121 on `d88008d` by id. If it
+   is red anywhere, attribute it before anything else. Then the Dependabot
+   pull requests open when the branch is cut (#76, #77, #78, #79 and #81 on
+   2026-12-07): merge each branch into this one, one at a time, signed,
+   running the suites it touches. Push and run `/ci` before decision 2, so
+   that a red run belongs to the bumps. A bump that turns anything red is left
+   out and raised, not fixed. When this pull request merges, GitHub closes
+   them as merged.
+2. **The screens.** A job that runs only when started by hand renders every
+   route in `frontend/src/routes/` at 390, 768 and 1440 pixels wide. It covers
+   the populated, empty and error states, and loading and overflowing where
+   the e2e stub can produce them (otherwise UNTESTED, with the reason). It
+   signs in with the e2e stack's own generated admin, never local credentials,
+   and uploads the screenshots as an artifact.
+   - Before starting it, show from the workflow that a hand-started run cannot
+     reach `publish` or `deploy`. If that cannot be shown, stop.
+   - Look at every screenshot against §4.7's list. Record each defect as a
+     finding from F44-096, labelled, with the screenshot's name. Name the
+     artifact's run id in the report.
+   - **Change nothing in the dashboard in this batch.** The review and the
+     owner judge the screenshots first.
+3. **Two gaps from the review (F44-094, F44-095),** each a failing case first:
+   - "only RAG reaches Voyage" holds `app.narrate` too. The failing case:
+     `import voyageai` in `app.narrate`, which the current contract keeps.
+   - a command's own imports are held by what they link, not by name: a
+     standard-library package a command imports fails when its own
+     dependencies include `net`, `net/http` or `crypto/tls`. The failing case:
+     `import _ "net/rpc"` in `cmd/culprit`, which the current test passes. No
+     list of names.
+4. **Exit codes (F44-035, F44-018),** as ruled: 0 clean, 1 a result a pipeline
+   should stop on, 2 could not run, 3 nothing checked.
+   - First tabulate every command's codes today, from the code, in the report.
+   - 1 covers findings at or above `--fail-on`, a partial diagnosis, and a
+     verification other than `verified`. 3 covers a comparison of zero facts
+     and a capture that saw nothing, with a message saying why.
+   - One table in the code. Every command's help states its codes from it,
+     held by a test over every command. UPGRADING lists every code that
+     changed.
+   - If a command does not fit the convention, stop and raise it.
+5. **Help (F44-032, -033, -073).**
+   - The root help names every command and what it is for, and no plan
+     document. `culprit version` prints what `--version` prints.
+   - No flag's usage holds a backtick, held by a test over every flag of every
+     command. Its mutation: restore one.
+   - Every command a user runs has an example, held by a test over every
+     command that is not hidden. `probe`'s target list names `http:` subjects.
+6. **`probe -f` (F44-034)** finds `culprit.yaml` as every other command does,
+   through the same function. Test first.
+7. **Where errors send people (F44-074).**
+   - `docs/MANIFEST.md` is the `culprit.yaml` reference: every key of the
+     manifest schema both readers share (Q28). A test fails on a schema key it
+     does not mention.
+   - An error that sends a user somewhere names a user's document (the
+     reference, the GUIDE, INSTALL, LIMITS) by its URL on GitHub, never a plan
+     document, a phase, a ruling number or a path inside the repository. A
+     test over `cmd/culprit`'s non-test string literals fails on a plan
+     document's name or a ruling number. Its mutation: add one.
+   - LIMITS says the links point at `main`'s documents, so an older binary may
+     see newer text.
+8. **MCP (F44-075, -076),** as ruled.
+   - Both copies stay. Each answer is bounded at 40,000 bytes of serialized
+     JSON by default, set by `culprit mcp --max-answer-bytes`.
+   - Over the bound, an answer carries whole items only, never a cut one, with
+     `truncated: true`, how many were shown and left out, and how to narrow
+     the request. If a tool has no way to narrow, the notice says so; adding
+     an argument is a question. Tests at the bound and one item past it.
+   - The GUIDE says what answers carry: facts in structured fields, and fixed
+     sentences written in the code; no model's text. Name the test that holds
+     that, or write one.
+9. **`verify` with no readings (F44-091)** says there was nothing to
+   re-measure, because the investigation recorded no readings, and what to do:
+   run `diagnose` again where its probes can reach the system. Exit 2 under
+   decision 4. Test first.
+
+**Do NOT:**
+- change the dashboard, its look, or anything visual: the screens are evidence
+  for the review;
+- change a verdict, what counts as evidence, or any output a pipeline parses,
+  except the exit codes under decision 4;
+- change a dependency beyond the Dependabot pull requests in step 0;
+- weaken a gate to make its mutation test pass, or mark a test skipped or to
+  fail;
 - change the fault library's expectations: if an outcome changes, stop and
   raise it;
 - publish, release or deploy anything beyond what `main`'s push run already
