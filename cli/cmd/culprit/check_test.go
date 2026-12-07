@@ -204,11 +204,7 @@ func TestTheCheckPathCannotMakeANetworkCall(t *testing.T) {
 		"crypto/tls": "the pipeline would be able to open a TLS connection",
 	}
 
-	output, err := exec.Command("go", "list", "-deps",
-		"github.com/josh-heath123/culprit/cli/internal/check").Output()
-	if err != nil {
-		t.Skipf("go list is unavailable in this environment: %v", err)
-	}
+	output := goList(t, "-deps", "github.com/josh-heath123/culprit/cli/internal/check")
 	for _, line := range strings.Split(strings.TrimSpace(string(output)), "\n") {
 		dependency := strings.TrimSpace(line)
 		if reason, bad := forbidden[dependency]; bad {
@@ -235,11 +231,7 @@ func TestNoModelProviderIsLinkedIntoTheBinary(t *testing.T) {
 		"voyage", "mistral", "langchain", "google.golang.org/api/aiplatform",
 	}
 
-	output, err := exec.Command("go", "list", "-deps",
-		"github.com/josh-heath123/culprit/cli/cmd/culprit").Output()
-	if err != nil {
-		t.Skipf("go list is unavailable in this environment: %v", err)
-	}
+	output := goList(t, "-deps", "github.com/josh-heath123/culprit/cli/cmd/culprit")
 	listing := strings.ToLower(string(output))
 	for _, provider := range providers {
 		if strings.Contains(listing, provider) {
@@ -297,11 +289,7 @@ func TestTheNetworkBoundaryIsAnAllowlist(t *testing.T) {
 	// The module path, not "./internal/...": this test runs from
 	// cmd/culprit, where the relative pattern matches nothing and go list
 	// still exits 0 — an empty enumeration that would pass every package.
-	listing, err := exec.Command("go", "list", module+"internal/...").Output()
-	if err != nil {
-		t.Skipf("go list is unavailable in this environment: %v", err)
-	}
-	packages := strings.Fields(strings.TrimSpace(string(listing)))
+	packages := strings.Fields(strings.TrimSpace(string(goList(t, module+"internal/..."))))
 	if len(packages) < 2 {
 		// An enumeration that found (almost) nothing proves nothing, and a
 		// gate that silently checks zero packages is the failure this test
@@ -311,10 +299,7 @@ func TestTheNetworkBoundaryIsAnAllowlist(t *testing.T) {
 
 	for _, full := range packages {
 		pkg := strings.TrimPrefix(full, module)
-		output, err := exec.Command("go", "list", "-deps", full).Output()
-		if err != nil {
-			t.Fatalf("go list -deps %s: %v", full, err)
-		}
+		output := goList(t, "-deps", full)
 		for _, line := range strings.Split(strings.TrimSpace(string(output)), "\n") {
 			dep := strings.TrimSpace(line)
 			permitted, guarded := allowed[dep]
@@ -327,6 +312,45 @@ func TestTheNetworkBoundaryIsAnAllowlist(t *testing.T) {
 				pkg, dep, reasons[dep], strings.Join(sortedKeys(permitted), " and "))
 		}
 	}
+
+	// The commands themselves (F44-045). A main package links everything
+	// below it, and cobra alone links net, so a command's dependencies
+	// cannot be held to the allowlist; its own imports can. No package
+	// under cmd/ may import net, net/http or crypto/tls itself: a command
+	// reaches the network only through internal/probe or
+	// internal/transport, which the loop above holds.
+	commands := strings.Fields(strings.TrimSpace(string(goList(t, module+"cmd/..."))))
+	if len(commands) == 0 {
+		t.Fatal("go list cmd/... found no package; expected cmd/culprit")
+	}
+	for _, full := range commands {
+		pkg := strings.TrimPrefix(full, module)
+		imports := goList(t, "-f", `{{join .Imports "\n"}}`, full)
+		for _, line := range strings.Split(strings.TrimSpace(string(imports)), "\n") {
+			dep := strings.TrimSpace(line)
+			if _, guarded := allowed[dep]; guarded {
+				t.Errorf("%s imports %s itself: %s. A command reaches the network only through "+
+					"internal/probe or internal/transport (D8, amended 2026-11-03).", pkg, dep, reasons[dep])
+			}
+		}
+	}
+}
+
+// goList runs go list and fails the test when go list fails (F44-045). It
+// used to skip, and go list fails when any package it is asked about does
+// not load: a gate that skips on a broken tree checks nothing exactly when
+// something has changed.
+func goList(t *testing.T, args ...string) []byte {
+	t.Helper()
+	output, err := exec.Command("go", append([]string{"list"}, args...)...).Output()
+	if err != nil {
+		var exit *exec.ExitError
+		if errors.As(err, &exit) {
+			t.Fatalf("go list %s: %v\n%s", strings.Join(args, " "), err, exit.Stderr)
+		}
+		t.Fatalf("go list %s: %v", strings.Join(args, " "), err)
+	}
+	return output
 }
 
 func sortedKeys(set map[string]bool) []string {

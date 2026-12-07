@@ -50,3 +50,33 @@ def test_every_package_is_a_source_of_both_contracts() -> None:
 def test_the_contracts_forbid_what_they_say() -> None:
     assert {"httpx", "anthropic"} <= set(_contract(CONTRACTS[0])["forbidden_modules"])
     assert _contract(CONTRACTS[1])["forbidden_modules"] == ["app.narrate"]
+
+
+# F44-045: the paths around the provider contract. The standard library's
+# clients and Google's SDK are forbidden like any other; Voyage is held to
+# app.rag by a contract of its own; and app.main, which must import the jobs
+# it schedules, may import no client itself.
+CLIENTS = {
+    "httpx", "anthropic", "openai", "ollama", "aiohttp", "requests", "urllib", "http", "google",
+}
+
+
+def test_the_provider_contract_names_the_standard_librarys_clients() -> None:
+    forbidden = set(_contract(CONTRACTS[0])["forbidden_modules"])
+    assert forbidden >= CLIENTS
+
+
+def test_only_rag_reaches_voyage() -> None:
+    contract = _contract("only RAG reaches Voyage")
+    assert contract["forbidden_modules"] == ["voyageai"]
+    sources = set(contract["source_modules"])
+    missing = (_app_modules() - {"app.rag"}) - sources
+    assert not missing, f"{sorted(missing)} not named as a source"
+    assert "app.rag" not in sources and "culprit_model" in sources
+
+
+def test_app_main_imports_no_client_itself() -> None:
+    contract = _contract("app.main schedules and imports no client")
+    assert contract["source_modules"] == ["app.main"]
+    assert contract.get("allow_indirect_imports") is True
+    assert CLIENTS | {"voyageai"} <= set(contract["forbidden_modules"])

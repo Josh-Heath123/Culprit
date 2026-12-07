@@ -6,9 +6,11 @@ control plane over an outbound connection. This is the threat model for that
 arrangement (Phase 33): six things that can go wrong, and for each, what an
 attacker holding it can do and what stops them.
 
-**Every claim below that something is impossible names the test that
-enforces it**, as `path::TestName`. `scripts/check_security_doc.py` fails CI
-if such a claim names no test, or names one that does not exist. A claim
+**Every claim below names the test that enforces it**, as `path::TestName`:
+each item listed under a numbered section, whatever its verb, and every
+sentence that says something is impossible. `scripts/check_security_doc.py`
+fails CI if such a claim names no test, names one that does not exist, or
+names one that is skipped or marked to fail where it is defined. A claim
 nobody tests is not in this file.
 
 The parts, in one paragraph: an **agent** holds an Ed25519 key it generated
@@ -253,6 +255,10 @@ secret. What it promises about them comes in two layers (Phase 44, batch 1).
   `config.inspect.values` is never stored or emitted at all
   (`docs/PERMISSIONS.md`). This layer is structural: it does not depend on
   recognising what a secret looks like.
+  `cli/internal/capture/capture_test.go::TestComposeCaptureReadsNamesShapesAndImage`,
+  `cli/internal/capture/capture_test.go::TestConfigInspectValuesNeverLetsCaptureStoreAValue`,
+  `api/tests/test_configured_facts_value_safety.py::test_a_value_without_a_grant_is_rejected_by_the_database`,
+  `api/tests/test_captures_api.py::test_the_granted_value_is_stored_and_never_returned`
 - **Free text that comes from outside Culprit is redacted at its one exit**
   by one shared credential pattern: an extractor's error, a probe's reason
   and measured strings, an agent task's symptom and its failure, the words
@@ -264,10 +270,6 @@ secret. What it promises about them comes in two layers (Phase 44, batch 1).
   through any output, file or response:
   `cli/cmd/culprit/secrets_canary_test.go::TestNoPlantedSecretLeavesAnyExit`,
   `api/tests/test_agents_api.py::test_no_planted_secret_leaves_any_route`.
-- **What no pattern can catch:** a bare secret with no key, no scheme and
-  no known prefix (`hunter2` alone in a sentence) reads as an ordinary word,
-  and is shown as one. Keep secrets out of free text you hand Culprit, and
-  out of names.
 - **Secrets never travel through the control plane.** An agent reads a
   token from its own environment (a probe's `_env` input); the API refuses
   a task that sets an input the probe catalogue declares secret, and
@@ -284,6 +286,11 @@ secret. What it promises about them comes in two layers (Phase 44, batch 1).
   runs its commands as you, so review one as you would a Makefile.
   `cli/cmd/culprit/no_write_canary_test.go::TestCulpritWritesNothingIntoTheProjectItReads`,
   `extractors/python/tests/test_extractor.py::test_import_mode_writes_no_bytecode_into_the_project_by_itself`
+
+What no pattern can catch: a bare secret with no key, no scheme and no known
+prefix (`hunter2` alone in a sentence) reads as an ordinary word, and is
+shown as one. Keep secrets out of free text you hand Culprit, and out of
+names.
 
 ## What this model does not cover
 

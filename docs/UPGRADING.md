@@ -386,6 +386,14 @@ of. Nothing in the database changes and no migration runs.
   count and a query that lists them; nothing is changed, and the choice is
   yours, since `verifications` is append-only. Stay on the previous
   release until it is made.
+  The extension is trusted, so the database's owner, or any role with
+  CREATE on the database, may create it. If the role you migrate with may
+  not (a managed Postgres often gives the application's role less),
+  `alembic upgrade head` stops before changing anything and says so
+  (Phase 44 batch 4): have a superuser or the database's owner run
+  `CREATE EXTENSION btree_gist;` once in that database, then migrate
+  again. A server without Postgres's contrib package has no `btree_gist`
+  at all, and the migration says that instead.
 - **`TRUSTED_PROXY_HOST`** (F44-015): the shipped compose files set it to
   `frontend`, the Caddy service, so the sign-in limit is kept per caller.
   A deployment of your own sets it to its proxy's host name, or leaves it

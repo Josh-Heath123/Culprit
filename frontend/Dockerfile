@@ -31,19 +31,24 @@ RUN npm run build
 # (Go stdlib, golang.org/x/crypto, golang.org/x/net, grpc) with no newer
 # upstream image to move to. Building the same Caddy release on a current
 # toolchain with those modules pinned forward removes them instead of
-# accepting them in .trivyignore. Same Go as cli/Dockerfile. When bumping
-# CADDY_VERSION, drop any --replace the new release already satisfies.
-FROM golang:1.27-alpine AS caddy
+# accepting them in .trivyignore. Same Go as cli/Dockerfile.
 #
-# v2.11.7 (2026-11-03) already requires x/crypto v0.57.0 and grpc v1.83.2,
-# so those two pins were dropped. It still asks for x/net v0.59.0 and
-# go-jose/v4 v4.1.5, both behind their CVE fixes. x/net v0.62.0 fixes
-# CVE-2026-78661 (x/net/html, HIGH).
-ARG CADDY_VERSION=v2.11.7
-RUN go install github.com/caddyserver/xcaddy/cmd/xcaddy@v0.4.7
-RUN CGO_ENABLED=0 xcaddy build ${CADDY_VERSION} --output /usr/bin/caddy \
-      --replace golang.org/x/net=golang.org/x/net@v0.62.0 \
-      --replace github.com/go-jose/go-jose/v4=github.com/go-jose/go-jose/v4@v4.1.6
+# From a committed module graph (F44-093, Phase 44 batch 4): caddy/ holds
+# the go.mod, go.sum and main.go that `xcaddy build v2.11.7` (xcaddy
+# v0.4.7) generated once, with --replace golang.org/x/net@v0.62.0 (it fixes
+# CVE-2026-78661, x/net/html, HIGH) and go-jose/v4@v4.1.6, both still behind
+# their CVE fixes in what v2.11.7 asks for. Go asks the checksum database
+# only for a module missing from go.sum, and -mod=readonly makes a missing
+# entry fail the build rather than fetch one, so an outage of
+# sum.golang.org no longer fails this build; the module proxy is still
+# needed. The flags are xcaddy's own. Dependabot keeps caddy/ current
+# (.github/dependabot.yml); when a bump lands, drop any replace the new
+# Caddy release already satisfies.
+FROM golang:1.27-alpine AS caddy
+WORKDIR /src/caddy
+COPY caddy/go.mod caddy/go.sum caddy/main.go ./
+RUN CGO_ENABLED=0 go build -mod=readonly -o /usr/bin/caddy \
+      -ldflags "-w -s" -trimpath -tags nobadger,nomysql,nopgx .
 
 FROM caddy:2-alpine
 # c-ares/curl/libcurl in the published caddy:2-alpine image lag Alpine's

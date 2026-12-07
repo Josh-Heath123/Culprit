@@ -2049,6 +2049,133 @@ a mutation turns red.
 - publish, release or deploy anything beyond what `main`'s push run already
   does.
 
+### Review of batch 3 — reliable under strain, merged as `028ace7` (PR #74), 2026-11-26
+
+**Signed off.** Q47 and Q48 hold, publishing now waits for `gate`, and the
+API, the worker and the agent hold under the strains the audit found, each
+held by a test a mutation turns red.
+
+**CI.** Read by id from GitHub's API:
+- 45774432693 on `736998d` (the merge result, with the cap): success on every
+  job; `publish` and `deploy` skipped, as on every pull request. The pull
+  request was marked ready after that run finished.
+- 45454853674 and 45459301798 were red on the run's own slips, fixed and named
+  in the report: a test fixture's type (`pyright`) and
+  `AGENT_TASK_DEADLINE_MINUTES` missing from `api/.env.example`, which
+  Culprit's self-check of this repository found.
+- `main`'s push run 45800399101 on `028ace7`: success on every job (25;
+  `deploy` and the two stages' skipped halves skipped), `narration-parity` and
+  `gate` included. **F44-008's proof:** `gate` finished at 10:31:59 and all
+  five `publish` jobs started at 10:32:01 to 10:32:02, each loading the image
+  `build` scanned and passing the ref guard and the tightened verify;
+  `build`'s own publish stage was skipped.
+- **Step 0.** 45425513632's red `e2e (none)` was `sum.golang.org` answering an
+  HTTP/2 `INTERNAL_ERROR` while `xcaddy` verified Caddy's modules; attempt 2
+  is green on every job. Attributed to the build's network, not the code:
+  F44-093, ruled below.
+- **Every commit is Verified** by GitHub's API, and `b405ffb`'s tree is
+  exactly the review patch's.
+
+**Verified here,** on `028ace7` (Go 1.27.0):
+- `go test` in `model`, `diverge`, `verify`, `check`, `transport` and
+  `cmd/culprit`: ok (`check` after `npm ci` in `extractors/node`, as CI does).
+  `test_ci_workflow.py`: 70 passed. `api/tests/test_body_limits.py`: 13
+  passed.
+- **Six mutations of its own, each red and restored:**
+  - Q48: `unknown` no longer counted as `degrades` (`TestFailOnThreshold` and
+    the gate's message test red);
+  - Q47: a template's key treated as from a source no capture read (the
+    template-change tests in `diverge` and `verify` red);
+  - Q49: the agent's batches sized at the whole cap (the 500-entry backlog and
+    readings tests red);
+  - Q49: `agents/me/audit` dropped from the class table ("every route is
+    classified" and "the bulk routes are the ruling's" red);
+  - F44-008: `publish` needing `build` rather than `gate` ("publish needs
+    gate" red).
+
+**The run's decisions, accepted:**
+- Q47 keys only: a renamed, dropped or emptied `envFrom` source is not
+  compared, as LIMITS says.
+- F44-014: no task kind has its own timeout, so the deadline is the margin, 15
+  minutes; a late result is kept and the task stays failed.
+- F44-041's constraint uses `btree_gist`. Carried to batch 4: show what the
+  migration says under a role that cannot create the extension.
+- Q49: a route in no class is held to the small cap; an investigation or
+  verification over the cap is refused before it is sent, since one document
+  cannot be split; Caddy's own 413 is answered in the API's error shape.
+
+**Q49, ruled mid-run on 2026-11-26** (the full text is `q49-ruling.md` in the
+owner's outer folder). It amends F44-043's ruling, which was wrong: four times
+CI's largest body would have refused an INTENT bundle, a capture envelope and
+an agent's backlog, none of which CI sends. A measurement of CI is not the
+distribution of real traffic.
+- One cap per kind of route, declared in one table: bulk, 16 MiB
+  (`CULPRIT_MAX_BULK_BODY_BYTES`), for bundles and batches; small, 64 KiB, for
+  everything else; a route the table does not name fails a test.
+- Caddy's `max_size` equals the bulk cap, held by a test that reads both; a
+  413 names the limit and the setting; the agent batches by bytes under half
+  the cap and never retries a 413 unchanged.
+
+**Rulings for batch 4:**
+- **F44-007, a flake with a working guard.** Accepted as a first occurrence,
+  and made attributable next time: on that failure the step prints what would
+  explain it. Never a retry.
+- **F44-093, the checksum database.** The Caddy build stops reaching
+  `sum.golang.org`: its module graph is committed (a `go.mod` and `go.sum` for
+  the Caddy build, generated once by `xcaddy` and kept in the repository),
+  built with `-mod=readonly`, so a missing sum fails rather than reaches out.
+  Dependabot keeps it current. The module proxy is still needed, and LIMITS
+  says so; vendoring the graph is not worth its size.
+
+### Batch 4 — gates that are gates (brief, 2026-11-26)
+
+**Findings:** F44-007, -024, -045, -065, -089 and -093, and the `btree_gist`
+check carried from batch 3. F44-082 closed in batch 1, with render's first
+tests; confirm it with `go test -cover`. Branch `phase-44-b4`, from
+`origin/main`; its first commit is this review.
+
+**Decided:**
+1. **Step 0.** Confirm `main`'s push run 45800399101 on `028ace7` by id, its
+   new `publish` job started after `gate`.
+2. **The isolation walk's two survivors (F44-024).** A walk test where a
+   passing component has an open hypothesis below it: it must be ruled out,
+   citing the reading. Show ISO1 and ISO2, the audit's two surviving
+   mutations, red.
+3. **Paths around the boundaries (F44-045),** each made a failing case first:
+   - the network allowlist checks `cmd/culprit` as well as `internal/...`;
+   - an error from `go list` fails the check instead of skipping it;
+   - the worker's provider contract covers `urllib`, `http.client`,
+     `voyageai`, `google` and `app.main`.
+4. **Gates shown red (F44-065).** A mutation test each for
+   `check_schema_drift.py`, `check_migration_round_trip.py`,
+   `check_agent_image.sh` and `fast_gates.sh`.
+5. **The security-doc checker (F44-089)** holds every claim row in
+   `SECURITY.md`'s threat table, not only "cannot", and fails when a named
+   test is skipped or marked to fail. A claim without a test fails it first.
+6. **F44-007's diagnostics.** On the agent-image guard's failure, the step
+   prints `kind version`, the node's `ctr -n k8s.io images ls`, the archive's
+   `index.json` and the import's own output. The mutation: delete the import,
+   and the guard fires with all four printed.
+7. **F44-093, as ruled.** `frontend/Dockerfile` builds Caddy from the
+   committed module graph with `-mod=readonly`; `.github/dependabot.yml`
+   covers that directory; LIMITS says the module proxy is still needed. Go
+   asks the checksum database only for a module missing from `go.sum`, so the
+   proof is the build succeeding read-only, and its mutation: delete one line
+   of the committed `go.sum`, and the build fails at once with a missing-entry
+   error instead of fetching it.
+8. **The `btree_gist` check.** Run migration `d1e5b9c3a7f2` under a role that
+   cannot create the extension, and record what it says. If it is not a clear
+   message naming the extension and what to do, make it one, test first.
+
+**Do NOT:**
+- weaken a gate to make its mutation test pass, or mark a test skipped or to
+  fail;
+- change the Caddy version, its plugins, or any action's version;
+- change the fault library's expectations: if an outcome changes, stop and
+  raise it;
+- publish, release or deploy anything beyond what `main`'s push run already
+  does, or touch the ruleset.
+
 ---
 
 ## §7. Readiness (the last part)
