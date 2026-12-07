@@ -617,12 +617,15 @@ def test_a_pinned_action_and_a_local_workflow_pass():
 def test_dependabot_keeps_the_action_pins_current():
     config = yaml.safe_load(DEPENDABOT.read_text(encoding="utf-8"))
     assert config["version"] == 2
-    (update,) = config["updates"]  # one ecosystem: no other version updates
-    assert update["package-ecosystem"] == "github-actions"
-    assert update["directory"] == "/"
-    assert update["schedule"]["interval"] == "weekly"
-    (group,) = update["groups"].values()  # every update in one pull request
-    assert group["patterns"] == ["*"]
+    # The actions, and since F44-093 (Phase 44 batch 4) the Caddy build's
+    # committed module graph: no other version updates.
+    entries = {(u["package-ecosystem"], u["directory"]): u for u in config["updates"]}
+    assert set(entries) == {("github-actions", "/"), ("gomod", "/frontend/caddy")}
+    assert len(config["updates"]) == 2
+    for update in entries.values():
+        assert update["schedule"]["interval"] == "weekly"
+        (group,) = update["groups"].values()  # every update in one pull request
+        assert group["patterns"] == ["*"]
 
 
 # Phase 43 (D7, decision 6): every job's permissions, declared.
