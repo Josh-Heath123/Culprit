@@ -44,7 +44,8 @@ NOT_GATED = {
     "gate": "the gate itself",
     "deploy": "runs only on a hand-started run of main, after publish and e2e",
     "publish": "needs gate: an image is pushed only once every check passed (F44-008)",
-    "screens": "runs only on a hand-started run that asks for it: screenshots for the review, not a check",
+    "screens": "runs only on a hand-started run that asks for it: screenshots for the review, "
+               "not a check",
 }
 
 GROUP = (
@@ -1076,7 +1077,8 @@ def evaluate(condition: str, context: dict) -> bool:
             if token not in context:
                 raise KeyError(f"{token} in {condition!r}")
             out.append(repr(context[token]))
-    return bool(eval("".join(out), {"__builtins__": {}}))  # noqa: S307 - our own tokens only
+    # Only the tokens above reach eval, and with no builtins.
+    return bool(eval("".join(out), {"__builtins__": {}}))
 
 
 def hand_started_runs() -> list[dict]:
@@ -1106,7 +1108,7 @@ def check_screens(workflow: dict) -> list[str]:
         problems.append(f"screens runs if {screens.get('if')!r}, not {SCREENS_IF!r}")
     for name, job in jobs.items():
         if "screens" in needs_of(job):
-            problems.append(f"{name} needs screens: the screens are evidence, never a step on the way")
+            problems.append(f"{name} needs screens: they are evidence, never a step on the way")
     for event in ("push", "pull_request"):
         run = {"github.event_name": event, "github.ref": "refs/heads/main",
                "inputs.deploy": False, "inputs.screens": False}
@@ -1128,14 +1130,16 @@ def test_a_run_started_for_the_screens_reaches_neither_publish_nor_deploy(workfl
 
 
 def test_a_publish_that_a_screens_run_reaches_is_named(workflow):
-    jobs = {**workflow["jobs"], "publish": {**workflow["jobs"]["publish"],
-            "if": "github.event_name == 'push' || github.event_name == 'workflow_dispatch'"}}
+    opened = "github.event_name == 'push' || github.event_name == 'workflow_dispatch'"
+    jobs = {**workflow["jobs"], "publish": {**workflow["jobs"]["publish"], "if": opened}}
     problems = check_screens({**workflow, "jobs": jobs})
-    assert any(p.startswith("publish runs on a run started for the screens") for p in problems), problems
+    named = "publish runs on a run started for the screens"
+    assert any(p.startswith(named) for p in problems), problems
 
 
 def test_screens_that_run_unasked_are_named(workflow):
-    jobs = {**workflow["jobs"], "screens": {**workflow["jobs"].get("screens", {}), "if": "always()"}}
+    screens = {**workflow["jobs"].get("screens", {}), "if": "always()"}
+    jobs = {**workflow["jobs"], "screens": screens}
     problems = check_screens({**workflow, "jobs": jobs})
     assert any("screens runs on a push" in p for p in problems), problems
 
