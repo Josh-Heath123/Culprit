@@ -13,13 +13,14 @@ as they are written and compares what comes back:
    migrations can reach it.
 2. The original is migrated to head and given the migration round trip's
    rows (scripts/check_migration_round_trip.py), plus a row in each
-   TimescaleDB hypertable.
+   TimescaleDB hypertable and a user.
 3. The fenced `bash` block under "## Back up first" in docs/UPGRADING.md runs
    from the repository root, as written.
-4. The fenced `bash` block under "## Restoring a backup" runs the same way,
-   against the fresh one.
-5. Every table's rows are compared, original against restored, and the
-   restore must print no error.
+4. The fenced `bash` block under "## Restoring a backup" that runs
+   scripts/restore.sh runs the same way, against the fresh one: up with an
+   empty volume, as that section's first block brings it up.
+5. Every table's rows are compared, original against restored, and every
+   table's grants; the restore must print no error.
 
 The install's own files are the only thing put in: COMPOSE_FILE, ENV_FILE
 and OUT_DIR name the scratch ones (scripts/backup.sh and scripts/restore.sh
@@ -41,6 +42,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 from pathlib import Path
 
 import yaml
@@ -61,20 +63,45 @@ PROD_COMPOSE = ROOT / "infra" / "docker-compose.prod.yml"
 # before Git Bash.
 BASH = shutil.which("bash") or "bash"
 
-#: A row in each hypertable, so the restore carries chunks as well as tables.
-HYPERTABLE_ROWS = (
-    (
-        "readings",
-        "INSERT INTO readings (taken_at, probe_id, probe_version, target, environment, verdict, "
-        "measured, agent_id) "
-        "VALUES (now(), 'probe.config.present', 1, 'config:rt-alpha/PORT', 'rt-env', 'pass', "
-        "'{}'::jsonb, 'rt-agent')",
-    ),
-    (
-        "raw_events",
-        "INSERT INTO raw_events (time, service_name, event_type, message) "
-        "VALUES (now(), 'rt-alpha', 'log', 'round trip')",
-    ),
+
+def _more_rows() -> tuple[tuple[str, str], ...]:
+    """A row in each hypertable, so the restore carries chunks as well as
+    tables, and a user. The subject is built, never formatted (§2.3)."""
+    from culprit_model.subjects import SubjectKind
+    from culprit_model.subjects import build as build_subject
+
+    port = build_subject(SubjectKind.CONFIG, component="rt-alpha", key="PORT")
+    return (
+        (
+            "readings",
+            "INSERT INTO readings (taken_at, probe_id, probe_version, target, environment, "
+            "verdict, measured, agent_id) "
+            f"VALUES (now(), 'probe.config.present', 1, '{port}', 'rt-env', 'pass', "
+            "'{}'::jsonb, 'rt-agent')",
+        ),
+        (
+            "raw_events",
+            "INSERT INTO raw_events (time, service_name, event_type, message) "
+            "VALUES (now(), 'rt-alpha', 'log', 'round trip')",
+        ),
+        (
+            # Not a hypertable: who can sign in, which nothing regenerates.
+            "users",
+            "INSERT INTO users (username, password_hash, role) "
+            "VALUES ('rt-admin', 'not-a-real-hash', 'admin')",
+        ),
+    )
+
+
+GRANTS_KEY = "(every table's grants)"
+
+#: Every grant on every table, compared as a table of its own: the roles are
+#: in the backup so that these come back.
+GRANTS = (
+    "SELECT grantee, table_schema, table_name, privilege_type "
+    "FROM information_schema.role_table_grants "
+    "WHERE table_schema NOT IN ('pg_catalog', 'information_schema') "
+    "AND table_schema NOT LIKE '\\_timescaledb%' AND table_schema NOT LIKE 'timescaledb\\_%'"
 )
 
 #: Every table outside the system's and TimescaleDB's own schemas.
@@ -92,16 +119,19 @@ def _fail(message: str, code: int = 1) -> int:
     return code
 
 
-def documented(heading: str) -> str:
-    """The first bash block under a heading of docs/UPGRADING.md."""
+def documented(heading: str, runs: str) -> str:
+    """The one bash block under a heading of docs/UPGRADING.md that runs a script."""
     text = UPGRADING.read_text(encoding="utf-8")
     section = re.search(rf"^## {re.escape(heading)}\n(.*?)(?=^## )", text, re.M | re.S)
     if not section:
         raise LookupError(f"docs/UPGRADING.md has no '## {heading}' section")
-    block = re.search(r"^```bash\n(.*?)^```", section.group(1), re.M | re.S)
-    if not block:
-        raise LookupError(f"'## {heading}' in docs/UPGRADING.md has no bash block")
-    return block.group(1)
+    blocks = re.findall(r"^```bash\n(.*?)^```", section.group(1), re.M | re.S)
+    running = [block for block in blocks if runs in block]
+    if len(running) != 1:
+        raise LookupError(
+            f"'## {heading}' in docs/UPGRADING.md has {len(running)} bash block(s) running {runs}"
+        )
+    return running[0]
 
 
 def _env_value(scratch: Path, key: str) -> str:
@@ -142,8 +172,33 @@ class Stack:
             text=True,
         )
 
-    def up(self) -> str:
+    def up(self) -> None:
+        """Postgres, as UPGRADING's restore brings it up."""
         self.compose("up", "-d", "--wait", "postgres")
+
+    def url(self) -> str:
+        """The database's address, once the server that stays is up.
+
+        The healthcheck passes while a fresh volume's temporary server runs,
+        which then shuts down; the one that stays is PID 1. The fresh stack
+        is restored before this is asked, so scripts/restore.sh's own wait is
+        what the restore relies on.
+        """
+        for _ in range(120):
+            final = self.compose(
+                "exec",
+                "-T",
+                "postgres",
+                "sh",
+                "-c",
+                'test "$(head -n 1 "$PGDATA/postmaster.pid" 2>/dev/null)" = 1',
+                check=False,
+            )
+            if final.returncode == 0:
+                break
+            time.sleep(1)
+        else:
+            raise subprocess.CalledProcessError(1, ["postgres"], stderr="did not finish starting")
         port = self.compose("port", "postgres", "5432").stdout.strip().rsplit(":", 1)[1]
         user, password, database = (
             _env_value(self.scratch, key)
@@ -214,6 +269,8 @@ async def _tables(url: str) -> dict[str, tuple[int, str]]:
                     )
                 ).one()
                 found[name] = (count, digest)
+            grants = sorted(map(tuple, (await conn.execute(sa.text(GRANTS))).all()))
+            found[GRANTS_KEY] = (len(grants), repr(grants))
     finally:
         await engine.dispose()
     return found
@@ -247,7 +304,8 @@ def main() -> int:
     ):
         return _fail("cannot run the backup round trip: Docker is not running.", 2)
     try:
-        backup_block, restore_block = documented("Back up first"), documented("Restoring a backup")
+        backup_block = documented("Back up first", "scripts/backup.sh")
+        restore_block = documented("Restoring a backup", "scripts/restore.sh")
     except LookupError as exc:
         return _fail(str(exc))
 
@@ -258,13 +316,16 @@ def main() -> int:
     fresh = Stack(scratch, f"culprit-restore-{suffix}")
     try:
         print("==> the original: up, migrated to head, given rows")
-        url = original.up()
+        original.up()
+        url = original.url()
         _migrate(url)
-        failure = asyncio.run(_execute(url, (*_seed_statements(), *HYPERTABLE_ROWS)))
+        failure = asyncio.run(_execute(url, (*_seed_statements(), *_more_rows())))
         if failure is not None:
             return _fail(f"could not seed {failure[0]!r} at head: {failure[1]}", 2)
         before = asyncio.run(_tables(url))
-        print(f"    {len(before)} table(s), {sum(n for n, _ in before.values())} row(s)")
+        tables = [name for name in before if name != GRANTS_KEY]
+        rows = sum(before[name][0] for name in tables)
+        print(f"    {len(tables)} table(s), {rows} row(s), {before[GRANTS_KEY][0]} grant(s)")
 
         print("==> backed up as docs/UPGRADING.md's 'Back up first' says:")
         print(backup_block, end="")
@@ -277,7 +338,7 @@ def main() -> int:
             return _fail(f"the documented backup wrote {len(dumps)} backup(s), not one: {dumps}")
 
         print("==> restored into a fresh one as 'Restoring a backup' says:")
-        fresh_url = fresh.up()
+        fresh.up()
         command = restore_block.replace("backups/culprit-<timestamp>.sql.gz", dumps[0].as_posix())
         print(command, end="")
         restored = fresh.run(command)
@@ -290,7 +351,7 @@ def main() -> int:
             return _fail(
                 f"the documented restore exited {restored.returncode}:\n{restored.stderr[-2000:]}"
             )
-        after = asyncio.run(_tables(fresh_url))
+        after = asyncio.run(_tables(fresh.url()))
 
         differ = []
         for name in sorted(set(before) | set(after)):
@@ -300,15 +361,14 @@ def main() -> int:
                 differ.append(f"  {name}: {was[0]} row(s) backed up, {now[0]} restored{note}")
         if differ:
             return _fail(
-                f"{len(differ)} of {len(before)} table(s) did not restore as backed up:\n"
-                + "\n".join(differ)
+                f"{len(differ)} of {len(tables)} table(s) and the grants did not restore "
+                "as backed up:\n" + "\n".join(differ)
             )
         if errors:
             return _fail(f"every row restored, but the restore printed {len(errors)} error line(s)")
         for name, (count, _) in before.items():
             print(f"    {count:4d}  {name}")
-        rows = sum(n for n, _ in before.values())
-        print(f"Backup round trip clean: {len(before)} table(s), {rows} row(s), as backed up.")
+        print(f"Backup round trip clean: {len(tables)} table(s), {rows} row(s) and the grants.")
         return 0
     except subprocess.CalledProcessError as exc:
         return _fail(f"{' '.join(exc.cmd)} failed:\n{exc.stderr}", 2)

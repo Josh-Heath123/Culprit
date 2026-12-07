@@ -8,10 +8,11 @@
 # one-off commands through `docker compose run`/`exec` rather than
 # assuming host tooling.
 #
-# Run this from the same directory infra/deploy.sh runs from (~/culprit on
-# a real VM install, or the repo root for local/quickstart use) — it looks
-# for docker-compose.prod.yml and .env.prod next to itself by default; see
-# --compose-file/--env-file to override for docker-compose.quickstart.yml.
+# By default it reads infra/docker-compose.prod.yml and infra/.env.prod
+# beside this script's own directory, wherever it is run from; pass
+# --compose-file/--env-file (or set COMPOSE_FILE/ENV_FILE) for any other,
+# such as docker-compose.quickstart.yml. The backup goes to backups/ beside
+# scripts/, or --out-dir (OUT_DIR).
 #
 # Always run this before an upgrade (docs/UPGRADING.md) — a migration
 # that turns out wrong is far cheaper to recover from with a backup than
@@ -49,15 +50,24 @@ mkdir -p "$OUT_DIR"
 TIMESTAMP=$(date -u +%Y%m%dT%H%M%SZ)
 OUT_FILE="$OUT_DIR/culprit-${TIMESTAMP}.sql.gz"
 
-echo "==> Dumping ${POSTGRES_DB} from the running postgres container"
-"${COMPOSE[@]}" exec -T postgres pg_dump -U "$POSTGRES_USER" -d "$POSTGRES_DB" \
-  | gzip > "$OUT_FILE"
+# The roles first, then the database. The dump's owners and grants name
+# this project's roles (api-reader, ingestion-writer, ...), which live in
+# the cluster rather than the database, so a fresh Postgres has none of
+# them; with the roles in the same file, scripts/restore.sh can rebuild
+# both in one transaction (F44-017). The roles carry their password hashes:
+# this file is as secret as infra/.env.prod.
+#
+# Written beside its final name and renamed once complete, so a failed or
+# interrupted dump never leaves a file that looks like a backup.
+echo "==> Dumping the roles and ${POSTGRES_DB} from the running postgres container"
+{
+  "${COMPOSE[@]}" exec -T postgres pg_dumpall --roles-only -U "$POSTGRES_USER"
+  "${COMPOSE[@]}" exec -T postgres pg_dump -U "$POSTGRES_USER" -d "$POSTGRES_DB"
+} | gzip > "$OUT_FILE.partial"
+mv "$OUT_FILE.partial" "$OUT_FILE"
 
 echo "==> Wrote $OUT_FILE ($(du -h "$OUT_FILE" | cut -f1))"
-echo "See docs/LIMITS.md for what this backup actually needs to cover."
 
-# To restore, see docs/UPGRADING.md's "Restoring a backup" section —
-# restore into a database that has already had `alembic upgrade head`
-# run against it (so this project's DB roles already exist; the dump's
-# own GRANT statements reference them and error, harmlessly, on a bare
-# instance) and that has no conflicting data in it yet.
+# To restore: scripts/restore.sh, into a fresh Postgres (docs/UPGRADING.md,
+# "Restoring a backup"). CI backs up and restores this way on every pull
+# request and compares every table's rows (scripts/check_backup_restore.py).

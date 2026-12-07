@@ -2003,6 +2003,34 @@ quickstart at all: Git Bash maps that folder to `/tmp`, the recipe hands
 its own VM, which is empty. The secrets step then fails with
 "can't open file '/repo/scripts/bootstrap_env.py'". Clone anywhere else.
 
+## A backup restores only into a fresh Postgres, and holds role password hashes
+
+Since Phase 44 batch 6a (F44-017), `scripts/backup.sh` writes the roles
+(`pg_dumpall --roles-only`) and then the database (`pg_dump`) into one
+file, and `scripts/restore.sh` restores it into a fresh Postgres in one
+transaction that stops at the first error, wrapped in TimescaleDB's pre-
+and post-restore calls. Three things follow:
+
+- **Fresh only.** `restore.sh` refuses a database that holds any table.
+  The page used to say to restore into a migrated database, and doing that
+  exited 0 with 188 errors and left 9 of 34 tables empty, `api_keys`,
+  `readings` and `raw_events` among them. A restore over live data is not
+  offered at all; move the old volume aside first.
+- **The file is a secret.** The roles carry their SCRAM password hashes,
+  and the rows carry users' password hashes and API key hashes, as before.
+  Keep it as you keep `infra/.env.prod`.
+- **Same image, same TimescaleDB.** The restore was tested only into the
+  image the backup came from (`timescale/timescaledb-ha:pg16`, CI's
+  `backup-restore` job, every pull request). Restoring into another
+  Postgres or TimescaleDB version is UNTESTED.
+
+The deploy job copies only `infra/docker-compose.prod.yml` and
+`infra/deploy.sh` to the VM, so `scripts/backup.sh` and
+`scripts/restore.sh` are not there until you copy them (INSTALL,
+"Upgrading"). Before batch 6a both scripts were also stored without their
+executable bit, so `scripts/backup.sh` as documented failed with
+"Permission denied" on Linux.
+
 ## On Windows, every `just` recipe needs Git Bash
 
 The justfile runs its recipes in `bash` (`set shell := ["bash", "-uc"]`),

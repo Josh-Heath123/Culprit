@@ -153,7 +153,13 @@ value if you're running it remotely, or SSH in and run it there.
 
 ## Upgrading
 
-Push to `main`, then start the deploy by hand (step 6). `infra/.env.prod`
+Back up first, on the VM, from the directory that holds `scripts/` and
+`infra/`: `scripts/backup.sh` (see [Back up first](UPGRADING.md#back-up-first),
+and [Restoring a backup](UPGRADING.md#restoring-a-backup) for the way
+back). The deploy job copies only `infra/docker-compose.prod.yml` and
+`infra/deploy.sh` to the VM, so copy `scripts/backup.sh` and
+`scripts/restore.sh` there yourself the first time. Then push to `main`,
+and start the deploy by hand (step 6). `infra/.env.prod`
 is never touched by a deploy — a new required env var (a future phase
 adding one) needs a manual one-line addition to it before that deploy,
 documented in that phase's own notes when it happens.

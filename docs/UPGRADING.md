@@ -482,27 +482,43 @@ see the repository's Releases/tags for what's available.
 
 ## Back up first
 
-Always, before running the migration step above:
+Always, before running the migration step above, from the repository's
+root:
 
 ```bash
 scripts/backup.sh
 ```
 
-Dumps the whole database — simpler than trying to selectively exclude
-tables, and cheap enough at this project's scale that there's no reason
-to. But not every table matters equally if you ever need to actually
-restore from one:
+It writes `backups/culprit-<timestamp>.sql.gz`: the roles first (they own
+the tables and are named in every grant, and a fresh Postgres has none of
+them), then the whole database, schema and rows. The roles carry their
+password hashes, so keep the file as you keep `infra/.env.prod`. It reads
+`infra/docker-compose.prod.yml` and `infra/.env.prod` beside `scripts/`;
+`--compose-file`, `--env-file` and `--out-dir` name others. A dump that
+fails leaves `<name>.partial`, never a file that looks like a backup.
 
-- **Disposable:** `raw_events` — the highest-volume table by far
-  (`docs/LIMITS.md`), and the one thing in this database that regenerates
-  itself the moment ingestion resumes. Losing recent history here is a
-  gap in the timeline, not data you can't get back some other way.
-- **Irreplaceable:** `postmortems`, `services`, `service_dependencies`,
-  `users`, `incident_candidates` (and its `incident_anomalies` join
-  table), `api_keys`. This is the corpus that actually matters — your
-  team's postmortem history, who's registered to talk to this install and
-  with what key, who can log in, and the incident record itself. None of
-  it can be regenerated; a backup exists to protect this part.
+Everything is dumped, which is simpler than choosing and cheap at this
+project's scale. If you ever restore, these are what nothing else can give
+back:
+
+- **Who can use this install:** `users`, `api_keys`, and the agents with
+  what they may do and have done: `agents`, `agent_allowances`,
+  `agent_tasks`, `agent_pairing_codes`, `agent_nonces` and the append-only
+  `agent_audit_log`.
+- **What was found and fixed:** `investigations` with `hypotheses`,
+  `fault_edges`, `investigation_readings` and `fault_edge_readings`;
+  `verifications` and `narrations`, both append-only.
+- **The system model:** `components`, `connections` and `contracts`. It can
+  be applied again from your `culprit.yaml` (`just apply-model`), if you
+  still have it.
+- **History, read-only since Phase 32:** `postmortems`,
+  `incident_candidates` and their links, `architecture_decisions`,
+  `ai_change_records`, `anomalies` and `invariant_violations`.
+
+The rest comes back by running Culprit again: `captures` and
+`configured_facts` from a capture, `intent_facts` and `divergences` from a
+check, `readings` from probes (kept 90 days anyway), `raw_events` and
+`observed_service_edges` from telemetry as it arrives.
 
 A migration that turns out to be wrong is far cheaper to recover from
 with a backup than without one, even though most migrations in this
@@ -510,31 +526,36 @@ project are additive and low-risk.
 
 ## Restoring a backup
 
+Into a **fresh** Postgres: a new, empty data volume, not migrated, nothing
+in it. Stop the stack, move the old volume aside (or point the `postgres`
+service at a new one), and start Postgres alone, from the directory that
+holds `infra/`:
+
 ```bash
-gunzip -c backups/culprit-<timestamp>.sql.gz | docker compose \
-  -f docker-compose.prod.yml --env-file .env.prod exec -T postgres \
-  psql -U "$POSTGRES_USER" -d "$POSTGRES_DB"
+docker compose -f infra/docker-compose.prod.yml --env-file infra/.env.prod up -d --wait postgres
 ```
 
-**Restore into a database that has already had `alembic upgrade head` run
-against it, not a bare, freshly-created Postgres instance.** The dump
-includes `GRANT`/`OWNER TO` statements for this project's own DB roles
-(`ingestion-writer`, `api-reader`, `postmortem-writer`, and so on) —
-those roles only exist once the migrations that create them have run, so
-restoring into a database that's never been migrated prints a page of
-`ERROR: role "..." does not exist`. Verified directly: the actual table
-data still restores correctly even with those errors present (`psql`
-keeps going past individual statement failures), but they're confusing
-enough on a real disaster-recovery night that they're worth avoiding —
-bring the target database up to the same schema version first
-(`docker compose run --rm api alembic upgrade head` against an otherwise
-empty database creates the roles and tables with no data in them, then
-the restore populates them), rather than restoring into a completely
-untouched Postgres.
+Then, from the repository's root:
 
-Restoring into a database that already has data in it will conflict on
-existing rows — restore into a fresh (but migrated) database, not over a
-live one, unless you've already torn the live one down first.
+```bash
+scripts/restore.sh backups/culprit-<timestamp>.sql.gz
+```
+
+It reads `infra/docker-compose.prod.yml` and `infra/.env.prod` as
+`scripts/backup.sh` does (`--compose-file`, `--env-file`), and restores in
+one transaction that stops at the first error: the roles, then the schema,
+the rows and the grants, wrapped in TimescaleDB's own pre- and post-restore
+calls. Either everything is restored or nothing is. It refuses a database
+that already holds a table, because restoring over one loses data without
+failing: until Phase 44 batch 6a this page said to restore into a migrated
+database, and doing so left 9 of 34 tables empty, `api_keys` and `readings`
+among them, while `psql` exited 0 (F44-017). Then start the rest of the
+stack (`infra/deploy.sh`, or `docker compose up -d`) and check that
+`docker compose run --rm api alembic current` names the revision you backed
+up at.
+
+CI takes a backup and restores it exactly as this page says on every pull
+request, and compares every table's rows (`scripts/check_backup_restore.py`).
 
 ## Downgrading
 
