@@ -880,6 +880,13 @@ Two consequences worth knowing:
   *believe* a source, not whether it was surveying a surface. An
   invariant says "this route must exist"; it never says "and these are
   all of them".
+- **An invariant names one subject** (since Phase 44 batch 6a, Q53). A
+  subject ending in `*`, such as `http:orders-api/*`, is refused when the
+  manifest is read. Before, it was accepted and became a fact about the
+  pattern's own text, which no other fact's subject ever equals, so it
+  checked nothing and the report stayed clean. To assert several routes,
+  write one invariant for each. Suppressions and severity overrides still
+  take a pattern.
 
 ## The migration-chain reader understands literal Alembic operations only
 

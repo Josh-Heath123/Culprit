@@ -146,6 +146,16 @@ func (m *Manifest) validatePolicy() error {
 		if strings.TrimSpace(invariant.Predicate) == "" {
 			return &PolicyError{Message: where + ": `predicate` is required"}
 		}
+		// An invariant becomes a fact whose subject is the text written
+		// here, and no fact's subject ends in `*`: a pattern would be
+		// accepted and then compared against nothing, a silent "clean".
+		if strings.HasSuffix(invariant.Subject, "*") {
+			return &PolicyError{Message: fmt.Sprintf(
+				"%s: %q is a pattern, and an invariant names one subject: it is compared "+
+					"by equality, so a pattern would match no fact and check nothing. Write "+
+					"one invariant per subject, such as \"http:orders-api/GET /orders\".",
+				where, invariant.Subject)}
+		}
 		if err := checkSubject(where, invariant.Subject); err != nil {
 			return err
 		}
@@ -193,9 +203,9 @@ func (m *Manifest) validatePolicy() error {
 // ending in `*`.
 //
 // A pattern is allowed for suppressions and overrides because silencing
-// one route at a time is unusable, and refused for invariants because an
-// assertion about "everything matching this" is not an assertion about
-// anything in particular.
+// one route at a time is unusable. Invariants refuse one before they get
+// here (validatePolicy): an assertion about "everything matching this" is
+// not an assertion about anything in particular.
 func checkSubject(where, subject string) error {
 	if strings.TrimSpace(subject) == "" {
 		return &PolicyError{Message: where + ": `subject` is required"}

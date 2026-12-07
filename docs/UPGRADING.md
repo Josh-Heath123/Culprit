@@ -431,6 +431,16 @@ which is the point. A step that must pass on nothing can accept `3`
 explicitly (`culprit check || [ $? -eq 3 ]`); fix what the stderr line
 names instead where you can.
 
+## An invariant may not name a pattern (Phase 44 batch 6a, Q53)
+
+A `culprit.yaml` whose `invariants:` entry has a subject ending in `*`
+(such as `http:orders-api/*`) is now refused when it is read, and every
+command that reads it exits `2` with a message naming the entry. It used to
+load and then check nothing: the invariant became a fact about the
+pattern's own text, which matched no other fact. Replace it with one
+invariant for each subject you mean, or delete it. Suppressions and
+severity overrides still take a pattern.
+
 ## Agent tasks stored before Phase 44 may hold a token
 
 Since Phase 44 batch 1 the control plane refuses an agent task that sets a
