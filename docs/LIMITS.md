@@ -1601,7 +1601,11 @@ What replaced that assertion is narrower but sharper, and since Phase
 `internal/capture` may link `net` or `crypto/tls`, and every other package
 under `internal/` — including one added tomorrow, with no edit to the
 test — may link none of them, so the packages that *compute findings*
-still cannot open a socket. `internal/probe` is the one package permitted
+still cannot open a socket. Since Phase 44 batch 4 (F44-045) the packages
+under `cmd/` are held too, by their own imports only: a main package links
+everything below it, and cobra alone links `net`, so what a command may not
+do is import `net`, `net/http` or `crypto/tls` itself. And an error from
+`go list` now fails the test instead of skipping it. `internal/probe` is the one package permitted
 a client, its
 client has no method that can send a body or use a verb other than `GET`
 and `OPTIONS`, and none of it runs without a grant. But the honest

@@ -49,7 +49,10 @@ model" is always the shortest path and always looks fine in a demo.
   file each, whose exported surface names no network or driver type; the
   allowlist names both. Every other package
   `go list ./internal/...` finds may link none of them, so a package
-  created tomorrow is covered the day it exists. `internal/transport` is
+  created tomorrow is covered the day it exists. A package under `cmd/`
+  may import none of them itself (its dependencies cannot be held: cobra
+  links `net`), and an error from `go list` fails the test, never skips it
+  (F44-045). `internal/transport` is
   the agent's connection to its control plane: it dials only the
   configured address, follows no redirect, takes no proxy and decides
   nothing; and no code in the binary may open a listener
@@ -70,8 +73,10 @@ served. It does not rank hypotheses — the walk is complete and deterministic,
 and that was dropped (DIAGNOSTIC_PLAN.md, "How Phase 35 is run"). It may not
 create a fact, a divergence, a reading, a verdict or a hypothesis, and nothing
 reads what it writes: two `lint-imports` contracts in `worker/pyproject.toml`
-keep every other package from reaching a provider or importing `app.narrate`,
-and `scripts/check_no_llm_imports.py` forbids `app.narrate` in every
+keep every other package from reaching a provider or importing `app.narrate`
+(the standard library's `urllib` and `http` and Google's SDK included); two
+more, since F44-045, hold `voyageai` to `app.rag` and keep `app.main`'s own
+imports free of every client; and `scripts/check_no_llm_imports.py` forbids `app.narrate` in every
 deterministic package and covers `api/app`. Nothing in the binary calls a
 model.
 

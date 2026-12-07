@@ -113,6 +113,9 @@ forbidden_modules = ["app.rag", "anthropic", "voyageai", "google"]
 # Only app.narrate may talk to a provider: no other package may import an
 # HTTP client or a model SDK. (app.rag reaches Voyage through voyageai's
 # own client, which is an embedding call, held by the contracts above.)
+# The standard library's clients count (F44-045): `urllib`, and `http`,
+# which is how import-linter must name `http.client`, since it cannot name
+# a subpackage of an external package; `google` for the same reason.
 [[tool.importlinter.contracts]]
 name = "only the narrator talks to a provider"
 type = "forbidden"
@@ -126,7 +129,9 @@ source_modules = [
     "app.rag",
     "culprit_model",
 ]
-forbidden_modules = ["httpx", "anthropic", "openai", "ollama", "aiohttp", "requests"]
+forbidden_modules = [
+    "httpx", "anthropic", "openai", "ollama", "aiohttp", "requests", "urllib", "http", "google",
+]
 
 # Nothing downstream reads a narration: no package may import app.narrate,
 # where the narrations table and the providers live.
@@ -144,3 +149,35 @@ source_modules = [
     "culprit_model",
 ]
 forbidden_modules = ["app.narrate"]
+
+# F44-045: Voyage is an embedding client, and only app.rag embeds. Its own
+# contract, because app.rag is a source of the one above and must keep
+# importing voyageai; every other source of that contract is a source here.
+[[tool.importlinter.contracts]]
+name = "only RAG reaches Voyage"
+type = "forbidden"
+source_modules = [
+    "app.anomaly",
+    "app.consumer",
+    "app.db",
+    "app.env",
+    "app.memory",
+    "app.observability",
+    "culprit_model",
+]
+forbidden_modules = ["voyageai"]
+
+# F44-045: app.main schedules the narrator and the embedding job, so it
+# imports app.narrate and app.rag, and through them httpx and voyageai.
+# What it may not do is import a client itself: its own imports are
+# checked, not the ones its jobs make (allow_indirect_imports), against
+# every client the contracts above name.
+[[tool.importlinter.contracts]]
+name = "app.main schedules and imports no client"
+type = "forbidden"
+source_modules = ["app.main"]
+forbidden_modules = [
+    "httpx", "anthropic", "openai", "ollama", "aiohttp", "requests", "urllib", "http", "google",
+    "voyageai",
+]
+allow_indirect_imports = true
