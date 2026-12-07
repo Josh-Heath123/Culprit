@@ -33,7 +33,7 @@ def test_the_build_reads_the_committed_graph_read_only() -> None:
     stage = _caddy_stage()
     assert "xcaddy" not in stage, "the image build runs xcaddy, which resolves modules afresh"
     assert re.search(r"COPY caddy/go\.mod caddy/go\.sum caddy/main\.go", stage), stage
-    build = re.search(r"go build (.*?)\.\s*$", stage, re.S)
+    build = re.search(r"go build (.*?) \.$", stage, re.S | re.M)
     assert build, stage
     flags = build.group(1)
     assert "-mod=readonly" in flags
@@ -44,8 +44,16 @@ def test_the_build_reads_the_committed_graph_read_only() -> None:
 
 def test_nothing_turns_the_checksum_database_or_the_read_only_build_off() -> None:
     stage = _caddy_stage()
-    for setting in ("GOFLAGS=-mod=mod", "-mod=mod", "GONOSUMDB", "GONOSUMCHECK", "GOSUMDB=off",
-                    "GOINSECURE", "GOPRIVATE", "GOPROXY=direct"):
+    for setting in (
+        "GOFLAGS=-mod=mod",
+        "-mod=mod",
+        "GONOSUMDB",
+        "GONOSUMCHECK",
+        "GOSUMDB=off",
+        "GOINSECURE",
+        "GOPRIVATE",
+        "GOPROXY=direct",
+    ):
         assert setting not in stage, f"the caddy stage sets {setting}"
 
 
@@ -118,3 +126,30 @@ def test_dependabot_keeps_the_graph_current() -> None:
     ]
     assert len(entries) == 1, config["updates"]
     assert entries[0]["schedule"]["interval"] == "weekly"
+
+
+def _final_stage() -> str:
+    text = DOCKERFILE.read_text(encoding="utf-8")
+    stages = re.split(r"^FROM ", text, flags=re.M)
+    return "FROM " + stages[-1]
+
+
+def test_caddy_runs_as_a_user_other_than_root() -> None:
+    """F44-088: the frontend image ran Caddy as root.
+
+    As the review of batch 4 ruled: a user other than root, keeping port 80
+    (and 443) through a file capability set in the build stage, so no
+    published port moves and the final stage installs no setcap.
+    """
+    final = _final_stage()
+    users = re.findall(r"^USER\s+(\S+)", final, re.M)
+    assert users, "the final stage never leaves root"
+    assert users[-1] not in ("root", "0", "0:0"), f"the final stage runs as {users[-1]}"
+    assert re.search(
+        rf"chown\b.*\b{re.escape(users[-1].split(':')[0])}\b.*/data.*/config", final
+    ), "Caddy's /data and /config are not the user's to write"
+    assert "setcap" not in final and "libcap" not in final, "setcap belongs in the build stage only"
+    stage = _caddy_stage()
+    assert re.search(r"setcap cap_net_bind_service=\+ep /usr/bin/caddy", stage), (
+        "the build stage does not give caddy the capability to bind port 80"
+    )

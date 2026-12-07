@@ -52,6 +52,11 @@ WORKDIR /src/caddy
 COPY caddy/go.mod caddy/go.sum caddy/main.go ./
 RUN CGO_ENABLED=0 go build -mod=readonly -o /usr/bin/caddy \
       -ldflags "-w -s" -trimpath -tags nobadger,nomysql,nopgx .
+# Caddy runs as a user other than root in the final stage (F44-088), and
+# keeps ports 80 and 443 through this file capability, set here so the
+# final image carries no setcap; COPY --from keeps it. (Docker itself lets
+# any user bind a low port inside a container; another runtime may not.)
+RUN apk add --no-cache libcap && setcap cap_net_bind_service=+ep /usr/bin/caddy
 
 FROM caddy:2-alpine
 # c-ares/curl/libcurl in the published caddy:2-alpine image lag Alpine's
@@ -63,3 +68,10 @@ RUN apk update && apk upgrade --no-cache
 COPY --from=caddy /usr/bin/caddy /usr/bin/caddy
 COPY --from=build /app/dist /srv
 COPY Caddyfile /etc/caddy/Caddyfile
+# Not root (F44-088): Caddy writes only its certificates and autosaved
+# config, under /data and /config (XDG_DATA_HOME, XDG_CONFIG_HOME), which
+# become this user's. A volume made before this keeps root's ownership:
+# docs/UPGRADING.md.
+RUN addgroup -S caddy && adduser -S -D -H -G caddy caddy \
+    && chown -R caddy:caddy /data /config
+USER caddy

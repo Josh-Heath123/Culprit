@@ -3,9 +3,21 @@
 
 import os
 
-from app.env import require_env
+from app.env import MissingConfigError, require_env
 
 JWT_SECRET_KEY = os.environ["JWT_SECRET_KEY"]
+
+#: HS256 needs a key of at least 256 bits (RFC 7518, section 3.2). A shorter
+#: one, such as the placeholder in api/.env.example, is refused at start-up
+#: (F44-086): by its length, never by a list of names, and without echoing it.
+JWT_SECRET_MIN_BYTES = 32
+if len(JWT_SECRET_KEY.encode("utf-8")) < JWT_SECRET_MIN_BYTES:
+    raise MissingConfigError(
+        f"JWT_SECRET_KEY is {len(JWT_SECRET_KEY.encode('utf-8'))} bytes; HS256 needs at least "
+        f"{JWT_SECRET_MIN_BYTES}. Generate one with "
+        '`python -c "import secrets; print(secrets.token_urlsafe(32))"` '
+        "(scripts/bootstrap_env.py does this for infra/.env.prod)"
+    )
 JWT_ALGORITHM = "HS256"
 JWT_EXPIRY_MINUTES = int(os.environ.get("JWT_EXPIRY_MINUTES", "60"))
 

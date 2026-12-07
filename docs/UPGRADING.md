@@ -441,6 +441,48 @@ pattern's own text, which matched no other fact. Replace it with one
 invariant for each subject you mean, or delete it. Suppressions and
 severity overrides still take a pattern.
 
+## A short JWT_SECRET_KEY is refused at start-up (Phase 44 batch 6a, F44-086)
+
+The API now refuses to start when `JWT_SECRET_KEY` is shorter than 32
+bytes; HS256 needs a key of at least 256 bits. The message gives the
+length, never the key. The placeholder in `api/.env.example` and
+`infra/.env.prod.example` is refused, so a deployment still running on it
+stops at the upgrade, where before it signed sessions with a key anyone
+could read. Set a new key before you upgrade:
+
+```bash
+python -c "import secrets; print(secrets.token_urlsafe(32))"
+```
+
+A key from `scripts/bootstrap_env.py` is already long enough. Changing the
+key signs everyone out once.
+
+## The frontend runs Caddy as a user other than root (Phase 44 batch 6a, F44-088)
+
+The frontend image runs Caddy as the `caddy` user, keeping ports 80 and
+443 through a file capability, so no published port moves. A new volume
+is created owned by that user. A `caddy-data` or `caddy-config` volume
+made by an earlier image belongs to root, and Caddy cannot then write its
+certificates. Hand both to the new user once, before starting the new
+frontend:
+
+```bash
+docker compose -f infra/docker-compose.prod.yml --env-file infra/.env.prod \
+  run --rm --no-deps --user 0 --entrypoint chown frontend -R caddy:caddy /data /config
+```
+
+The quickstart's volumes (`quickstart-caddy-data`, `quickstart-caddy-config`)
+are its own; `just quickstart-down` and a fresh `just quickstart` make
+them anew.
+
+## The development stack is reachable from this machine only (Phase 44 batch 6a, F44-085)
+
+`just up` publishes Postgres, Redis, Grafana and Tempo on 127.0.0.1 only.
+A tool on another machine that reached them on this one's address no
+longer can; reach them through an SSH tunnel instead. The production and
+quickstart compose files are unchanged: the frontend's is the only port
+either publishes beyond this machine.
+
 ## Agent tasks stored before Phase 44 may hold a token
 
 Since Phase 44 batch 1 the control plane refuses an agent task that sets a

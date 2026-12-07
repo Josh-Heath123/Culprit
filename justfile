@@ -619,7 +619,9 @@ quickstart:
     api_container=$("${COMPOSE[@]}" ps -q api)
     network=$(docker inspect -f '{{{{range $name, $_ := .NetworkSettings.Networks}}{{{{$name}}{{{{end}}' "$api_container")
     project_token=$(grep -E '^CULPRIT_PROJECT_TOKEN=' infra/.env.prod | cut -d= -f2-)
-    TOKEN="$project_token" docker run --rm -i --network "$network" -e TOKEN curlimages/curl:latest \
+    # Pinned by tag and digest (F44-092), and moved by hand: Dependabot reads
+    # no image named in a justfile. docs/LIMITS.md.
+    TOKEN="$project_token" docker run --rm -i --network "$network" -e TOKEN curlimages/curl:8.23.0@sha256:3fb7e13e5d179a845c97d78204f3f1064d1907037f26a3ebf91710571151fd93 \
         sh -c 'curl -sS -f -X POST http://api:8000/investigations -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" --data-binary @- >/dev/null' \
         < "$investigation"
     investigation_id=$(grep -o '"inv-[0-9a-f]*"' "$investigation" | head -1 | tr -d '"')

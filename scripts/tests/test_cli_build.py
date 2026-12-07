@@ -43,3 +43,18 @@ def test_the_windows_prerequisite_is_written_down() -> None:
         assert re.search(r"On Windows,[^.]*\bneeds?\b[^.]*Git Bash", text), (
             f"{doc} does not say Windows needs Git Bash"
         )
+
+
+def test_the_quickstarts_curl_image_is_pinned_by_digest() -> None:
+    """F44-092: the quickstart pulled curlimages/curl:latest, whatever that was that day.
+
+    Pinned by digest, as the review of batch 4 ruled. Dependabot reads no
+    image named in a justfile, so the pin is moved by hand (docs/LIMITS.md).
+    """
+    justfile = (ROOT / "justfile").read_text(encoding="utf-8")
+    references = re.findall(r"curlimages/curl\S*", justfile)
+    assert references, "the justfile no longer runs curlimages/curl: drop this test"
+    for reference in references:
+        assert re.fullmatch(r"curlimages/curl:[0-9][\w.-]*@sha256:[0-9a-f]{64}", reference), (
+            f"{reference} is not pinned by digest"
+        )

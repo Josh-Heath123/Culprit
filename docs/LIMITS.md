@@ -2051,6 +2051,31 @@ an image built any other way says `unknown`. Anyone who can reach the
 dashboard can read both, which tells them which release, and so which
 known defects, the install runs.
 
+## Four defaults made safer (Phase 44 batch 6a, decision 8)
+
+- **Development ports (F44-085).** `just up` publishes Postgres, Redis,
+  Grafana and Tempo on 127.0.0.1 only; their credentials are in
+  `.env.example` for anyone to read. Every published port in every compose
+  file is on 127.0.0.1 except the frontend's, in production (80, 443) and
+  the quickstart (where the agent's containers reach it through Docker's
+  bridge gateway). `scripts/tests/test_compose_ports.py` holds it.
+- **The JWT key (F44-086).** The API refuses to start with a
+  `JWT_SECRET_KEY` under 32 bytes (HS256, RFC 7518 §3.2), by length only:
+  a long key that is still a guessable phrase is not refused.
+  `docs/UPGRADING.md` says what to do.
+- **Caddy (F44-088).** The frontend image runs Caddy as the `caddy` user,
+  binding 80 and 443 through the `cap_net_bind_service` file capability set
+  in its build stage. A runtime that drops that capability from the
+  container's bounding set (`cap_drop: [ALL]`, or a restricted Kubernetes
+  profile) leaves Caddy unable to bind them; Docker's defaults keep it. An
+  older root-owned Caddy volume needs one `chown`: `docs/UPGRADING.md`.
+- **curl in the quickstart (F44-092).** The quickstart posts its
+  investigation with `curlimages/curl`, pinned by tag and digest. Dependabot
+  reads no image named in a justfile, so the pin is moved by hand, and a
+  vulnerability in that image is not raised by anything here. The
+  quickstart still prints the admin password at its end, locally only, as
+  Q41 decided.
+
 ## What the control plane logs, where, and how much is kept
 
 Every service writes its log to its container's stdout and stderr, and

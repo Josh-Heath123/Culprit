@@ -731,6 +731,17 @@ jobs:
           echo "GET /api/health: $health"
           python3 -c 'import json,sys; h=json.loads(sys.argv[1]); sys.exit(0 if h["commit"]==sys.argv[2] else 1)' \
             "$health" "$(git rev-parse HEAD)"
+      # F44-088: the request above came through Caddy on port 80; Caddy is
+      # not root, and binds 80 only by its file capability.
+      - name: Caddy serves as a user other than root
+        run: |
+          frontend=$(docker ps -q --filter label=com.docker.compose.service=frontend)
+          test "$(echo "$frontend" | wc -w)" -eq 1
+          uid=$(docker exec "$frontend" sh -c 'stat -c %u /proc/1')
+          echo "caddy runs as uid $uid: $(docker exec "$frontend" id)"
+          test "$uid" != "0"
+          docker exec "$frontend" sh -c 'grep -E "^Cap(Eff|Prm)" /proc/1/status'
+          curl -fsS -o /dev/null -w "GET / through Caddy: %{http_code}\n" http://127.0.0.1:8088/
       - name: End-to-end journeys
         env:
           QUICKSTART_HTTP_PORT: "8088"
