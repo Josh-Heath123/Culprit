@@ -2031,6 +2031,26 @@ The deploy job copies only `infra/docker-compose.prod.yml` and
 executable bit, so `scripts/backup.sh` as documented failed with
 "Permission denied" on Linux.
 
+## Which version and commit: from the build, or "unknown"
+
+Since Phase 44 batch 6a (F44-069), `culprit --version` (and `culprit
+version`) prints the version stamped from `VERSION`, then the commit and
+whether the tree was clean, from the build information Go records:
+`culprit version 0.1.0 (commit 665bd2e3d37b, uncommitted changes)`. Go
+counts untracked files as uncommitted changes. A build outside a git
+checkout, such as the CLI's Docker image (built without `.git`), or with
+`-buildvcs=false`, says `commit unknown`. Every local build is still
+`0.1.0` until `VERSION` moves: the commit is what tells two builds apart.
+
+The control plane answers `GET /health` (`/api/health` behind the
+dashboard's Caddy) with `{"status": "ok", "version": ..., "commit": ...}`,
+without a credential and without touching the database, so it says only
+that the process answers, not that the database does. The commit comes
+from a build argument: CI's image build and `just quickstart` pass it, and
+an image built any other way says `unknown`. Anyone who can reach the
+dashboard can read both, which tells them which release, and so which
+known defects, the install runs.
+
 ## On Windows, every `just` recipe needs Git Bash
 
 The justfile runs its recipes in `bash` (`set shell := ["bash", "-uc"]`),

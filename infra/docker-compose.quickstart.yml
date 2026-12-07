@@ -66,6 +66,9 @@ services:
     build:
       context: ..
       dockerfile: api/Dockerfile
+      # GET /health names the commit (F44-069); `just quickstart` exports it.
+      args:
+        CULPRIT_COMMIT: ${CULPRIT_COMMIT:-}
     command: uvicorn app.main:app --host 0.0.0.0 --port 8000
     restart: unless-stopped
     env_file: .env.prod

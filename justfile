@@ -445,6 +445,9 @@ quickstart:
         # regenerated (F44-009). Same container and --user as above.
         MSYS_NO_PATHCONV=1 docker run --rm --user "$(id -u):$(id -g)" -e HOME=/tmp -v "$(pwd):/repo" -w /repo python:3.12-slim python scripts/bootstrap_env.py --backfill
     fi
+    # The api image's GET /health names the commit it was built from
+    # (F44-069): this checkout's, or "unknown" outside a git checkout.
+    export CULPRIT_COMMIT="$(git rev-parse HEAD 2>/dev/null || true)"
     COMPOSE=(docker compose -f infra/docker-compose.quickstart.yml --env-file infra/.env.prod)
     # The frontend image needs src/lib/api-types.generated.ts, which is
     # gitignored and generated from the api's OpenAPI schema. CI generates

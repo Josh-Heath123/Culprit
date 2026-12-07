@@ -161,7 +161,7 @@ Nothing writes to the system under test.
   what to grant it:                   ` + docs.Permissions,
 		SilenceUsage:  true,
 		SilenceErrors: true,
-		Version:       Version,
+		Version:       versionString(),
 	}
 	root.AddCommand(newIntentCommand())
 	root.AddCommand(newCheckCommand())

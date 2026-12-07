@@ -46,6 +46,8 @@ RUN --mount=type=cache,target=/root/.cache/uv \
     uv sync --frozen --no-install-project --no-dev
 
 COPY api/ /app/
+# GET /health reports it (F44-069, app/version.py).
+COPY VERSION /app/VERSION
 COPY shared/ /shared/
 RUN --mount=type=cache,target=/root/.cache/uv \
     uv sync --frozen --no-dev
@@ -60,6 +62,11 @@ WORKDIR /app
 COPY --from=builder --chown=app:app /app /app
 COPY --from=builder --chown=app:app /shared /shared
 ENV PATH="/app/.venv/bin:$PATH"
+# The commit this image was built from, for GET /health (F44-069). CI's
+# image build passes it (.github/workflows/images.yml); a build that does
+# not reports "unknown".
+ARG CULPRIT_COMMIT=""
+ENV CULPRIT_COMMIT=${CULPRIT_COMMIT}
 USER app
 
 # No default CMD: infra/docker-compose.prod.yml sets `command:` per

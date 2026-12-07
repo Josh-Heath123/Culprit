@@ -724,6 +724,13 @@ jobs:
         env:
           QUICKSTART_HTTP_PORT: "8088"
         run: script -qefc "just quickstart" /dev/null
+      # F44-069: the control plane says which commit it runs, and it is this one.
+      - name: The api names the commit it was built from
+        run: |
+          health=$(curl -fsS http://127.0.0.1:8088/api/health)
+          echo "GET /api/health: $health"
+          python3 -c 'import json,sys; h=json.loads(sys.argv[1]); sys.exit(0 if h["commit"]==sys.argv[2] else 1)' \
+            "$health" "$(git rev-parse HEAD)"
       - name: End-to-end journeys
         env:
           QUICKSTART_HTTP_PORT: "8088"
