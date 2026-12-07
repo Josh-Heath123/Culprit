@@ -56,11 +56,14 @@ def test_the_contracts_forbid_what_they_say() -> None:
 # clients and Google's SDK are forbidden like any other; Voyage is held to
 # app.rag by a contract of its own; and app.main, which must import the jobs
 # it schedules, may import no client itself.
-CLIENTS = {"httpx", "anthropic", "openai", "ollama", "aiohttp", "requests", "urllib", "http", "google"}
+CLIENTS = {
+    "httpx", "anthropic", "openai", "ollama", "aiohttp", "requests", "urllib", "http", "google",
+}
 
 
 def test_the_provider_contract_names_the_standard_librarys_clients() -> None:
-    assert CLIENTS <= set(_contract(CONTRACTS[0])["forbidden_modules"])
+    forbidden = set(_contract(CONTRACTS[0])["forbidden_modules"])
+    assert forbidden >= CLIENTS
 
 
 def test_only_rag_reaches_voyage() -> None:
