@@ -3753,6 +3753,29 @@ self-check job, the self-check's figures. What it does not hold:
   `init` theme per diagram, so the plum nodes are the same in both of
   GitHub's themes; only the hero has a light variant.
 
+## The threat model's claims name tests that run, as far as a reading of the file can tell
+
+Since Phase 44 batch 4 (F44-089), `scripts/check_security_doc.py` holds
+every item listed under a numbered section of `docs/SECURITY.md`, whatever
+its verb, and every sentence anywhere that says "cannot", to a named test
+that exists and is not skipped or marked to fail where it is defined. What
+it does not hold:
+
+- **A skip decided elsewhere is not seen.** It reads the named test's own
+  decorators, its body and its module's `pytestmark`: a fixture, a helper
+  or a conftest that skips it (for want of Docker, say) is not seen, nor is
+  a Go test skipped by a helper it calls, nor a test excluded by a build
+  tag. Such a skip shows only in the run's own test summary.
+- **That a test holds the claim is read by hand.** The check proves a test
+  is named, exists and is not marked off; whether it tests what the
+  sentence says is the review's.
+- **A claim outside a list or a numbered section** is held only if it says
+  "cannot". The paragraphs on what an attacker *can* do, and "What this
+  model does not cover", are not claims; neither is §8's paragraph on what
+  no pattern can catch.
+- **Claims in other files are not held:** a command's help, a code comment
+  or another document that says something cannot happen is not checked.
+
 ## The gate holds every job, and the shards hold what they declare
 
 Phase 41 made `gate` the one check that decides a pull request:
