@@ -7,6 +7,11 @@ Culprit locally first, use `just quickstart` instead (see the
 
 Total time: 15-20 minutes, most of it waiting on DNS propagation.
 
+On Windows, the commands below need Git Bash, which comes with
+[Git for Windows](https://git-scm.com/downloads/win): run them there, not in
+PowerShell or `cmd`. The same goes for every `just` recipe, since the
+justfile runs its recipes in `bash`.
+
 ## 1. Provision a VM
 
 Any VM running Ubuntu 22.04 with a public IPv4 address works — this was

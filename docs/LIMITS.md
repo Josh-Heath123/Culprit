@@ -2003,6 +2003,19 @@ quickstart at all: Git Bash maps that folder to `/tmp`, the recipe hands
 its own VM, which is empty. The secrets step then fails with
 "can't open file '/repo/scripts/bootstrap_env.py'". Clone anywhere else.
 
+## On Windows, every `just` recipe needs Git Bash
+
+The justfile runs its recipes in `bash` (`set shell := ["bash", "-uc"]`),
+so on Windows `just` works only where Git Bash, from Git for Windows, is
+installed; run the documented commands from Git Bash, not PowerShell or
+`cmd`. Since Phase 44 batch 6a (F44-016), `just cli-build` writes
+`cli/bin/culprit.exe` on Windows (Go's `GOEXE`) and `cli/bin/culprit`
+everywhere else. Before, it wrote `culprit` with no extension on Windows,
+so PowerShell and an MCP client launching `culprit` ran whatever stale
+`culprit.exe` an earlier build had left, or nothing. A clone built before
+then may still hold that extensionless `cli/bin/culprit`: delete it. The
+binary is a native Windows executable; only the recipes need bash.
+
 ## The quickstart now builds a database for the demo
 
 Since Phase 37 part 1, `just quickstart` gives inventory-service a database

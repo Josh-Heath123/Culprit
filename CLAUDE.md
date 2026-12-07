@@ -77,7 +77,7 @@ just lint / typecheck / lint-imports / check-schema-drift
 just check-no-llm-imports / check-invariants / check-scan-coverage
 just check-migration-round-trip                     # needs Docker
 just check-frontend-tokens
-just cli-build / cli-test / cli-lint                # Go CLI -> cli/bin/culprit
+just cli-build / cli-test / cli-lint                # Go CLI -> cli/bin/culprit[.exe]
 just extractors-test
 just fault-library             # every fault: injected, walked, fixed, verified (Docker)
 just intent [--format json]    # culprit intent over this repository

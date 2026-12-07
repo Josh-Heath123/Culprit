@@ -216,13 +216,13 @@ Not counted either: the library's deliberate wrong and partial fixes, which chec
 
 ## Quickstart
 
-The CLI needs [Go 1.27+](https://go.dev/dl/), [`just`](https://github.com/casey/just),
-[`uv`](https://docs.astral.sh/uv/) and [Node.js 22](https://nodejs.org/):
+The CLI needs [Go 1.27+](https://go.dev/dl/), [`just`](https://github.com/casey/just), [`uv`](https://docs.astral.sh/uv/)
+and [Node.js 22](https://nodejs.org/). On Windows, it also needs [Git Bash](https://git-scm.com/downloads/win): run these there.
 
 ```bash
 git clone https://github.com/Josh-Heath123/Culprit.git culprit
 cd culprit
-just cli-build                       # -> cli/bin/culprit
+just cli-build                       # -> cli/bin/culprit (culprit.exe on Windows)
 (cd extractors/node && npm ci)       # the Node extractor's one dependency
 export PATH="$PWD/cli/bin:$PATH"
 cd cli && culprit check -f testdata/demo/culprit.yaml

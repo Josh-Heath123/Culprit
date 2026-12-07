@@ -261,12 +261,16 @@ the exceptions on record are argued there.
 
 Prerequisites: [Go 1.27+](https://go.dev/dl/), [`just`](https://github.com/casey/just),
 [`uv`](https://docs.astral.sh/uv/) and [Node.js 22](https://nodejs.org/) — `uv`
-and Node run the Python and Node extractors.
+and Node run the Python and Node extractors. On Windows, every `just` recipe
+needs [Git Bash](https://git-scm.com/downloads/win) (it comes with Git for
+Windows): the justfile runs its recipes in `bash`, so run the commands below
+from Git Bash, not PowerShell or `cmd`. The binary it builds is
+`cli/bin/culprit.exe` there, which PowerShell and an MCP client can launch.
 
 ```bash
 git clone https://github.com/Josh-Heath123/Culprit.git culprit
 cd culprit
-just cli-build                       # -> cli/bin/culprit
+just cli-build                       # -> cli/bin/culprit (culprit.exe on Windows)
 (cd extractors/node && npm ci)       # the Node extractor's one dependency
 export PATH="$PWD/cli/bin:$PATH"
 ```

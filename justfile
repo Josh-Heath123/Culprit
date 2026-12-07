@@ -125,8 +125,10 @@ check-migration-round-trip:
 # dependency: the Go binding needs cgo, which would undo exactly this.
 
 # Build the culprit binary for this machine into cli/bin/
+# The output is culprit.exe on Windows (go env GOEXE) and culprit elsewhere
+# (F44-016): PowerShell and MCP clients look for culprit.exe.
 cli-build:
-    cd cli && CGO_ENABLED=0 go build -trimpath -ldflags "-s -w -X main.Version=$(cat ../VERSION)" -o bin/culprit ./cmd/culprit
+    cd cli && CGO_ENABLED=0 go build -trimpath -ldflags "-s -w -X main.Version=$(cat ../VERSION)" -o bin/culprit$(go env GOEXE) ./cmd/culprit
 
 # Regenerate api/app/readings/catalogue.json — the API's copy of the probe
 # catalogue, which `GET /probes` serves — from the binary's own. Never edit
