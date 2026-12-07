@@ -584,3 +584,56 @@ func TestEveryReadingKeepsTheRequestBehindIt(t *testing.T) {
 		t.Errorf("requests by environment: %v", environments)
 	}
 }
+
+// TestAPassRulesOutEverythingBelowItCitingTheReading (F44-024): a request
+// that succeeds at a component exercised that component and everything
+// below it, so one passing reading rules out every open hypothesis there —
+// two hops down as well as one — and each cites that reading. The audit's
+// mutations ISO1 (a pass rules out nothing below) and ISO2 (the rule-out
+// stops at the component) survived every other test.
+func TestAPassRulesOutEverythingBelowItCitingTheReading(t *testing.T) {
+	components, connections, names := chain(4) // c0 -> c1 -> c2 -> c3
+	runner := newRunner(componentFault(names, 0))
+	walk := New(components, connections, nil, manifests(), runner, openPlacement{}, Options{Environment: "simulated"})
+	inv := diagnose(t, walk, "c0")
+
+	// The bisection's first probe is the request at c2, and it passes.
+	var passAtC2 string
+	for _, item := range inv.Readings {
+		if item.Reading.ProbeID == "probe.http.reachable" && item.Reading.Target == component("c2") {
+			if item.Reading.Verdict != model.VerdictPass {
+				t.Fatalf("the request at c2 was %s, want pass", item.Reading.Verdict)
+			}
+			passAtC2 = item.ID
+		}
+		if item.Reading.Target == component("c3") {
+			t.Fatalf("the walk probed c3 directly (%s): the pass at c2 already answered it", item.Reading.ProbeID)
+		}
+	}
+	if passAtC2 == "" {
+		t.Fatal("the walk took no request reading at c2")
+	}
+
+	below := []struct{ kind, subject string }{
+		{KindComponentFails, component("c3")},
+		{KindConnectionUnreachable, model.MustBuildSubject(model.KindConnection, model.Parts{"from_component": "c2", "to_component": "c3"})},
+		{KindAuthRejected, model.MustBuildSubject(model.KindAuth, model.Parts{"from_component": "c2", "to_component": "c3", "aspect": "propagation"})},
+	}
+	for _, want := range below {
+		var found *model.Hypothesis
+		for position := range inv.Hypotheses {
+			if inv.Hypotheses[position].Kind == want.kind && inv.Hypotheses[position].Subject == want.subject {
+				found = &inv.Hypotheses[position]
+			}
+		}
+		if found == nil {
+			t.Fatalf("no %s hypothesis on %s", want.kind, want.subject)
+		}
+		if found.Status != model.HypothesisRuledOut {
+			t.Errorf("%s on %s is %s, want ruled out by the pass at c2", want.kind, want.subject, found.Status)
+		}
+		if len(found.Readings) != 1 || found.Readings[0] != passAtC2 {
+			t.Errorf("%s on %s cites %v, want only the pass at c2 (%s)", want.kind, want.subject, found.Readings, passAtC2)
+		}
+	}
+}
