@@ -71,12 +71,9 @@ echo "systemd unit: verified"
 # ---- 2. Kubernetes, in kind ------------------------------------------------------
 echo "==> deploy/agent/kubernetes.yaml in kind cluster $cluster"
 docker tag culprit-quickstart-cli culprit-agent:ci
-# Through an archive: `kind load docker-image` reports success and leaves
-# nothing on the node when Docker keeps images in its containerd store
-# (CI run 42804120023: ImagePullBackOff on docker.io/library/culprit-agent:ci).
-docker save culprit-agent:ci -o "$work/agent-image.tar"
-kind load image-archive "$work/agent-image.tar" --name "$cluster"
-docker exec "$cluster-control-plane" crictl images | grep -F culprit-agent     || { echo "FAIL: the agent image is not on the kind node" >&2; exit 1; }
+# Through an archive, and guarded: the node must list the image after, and
+# if it does not, the guard prints what would explain it (F44-007).
+bash "$repo/scripts/load_agent_image.sh" "$cluster" culprit-agent:ci "$work"
 
 token="$(curl -fsS -X POST "$base/auth/login" -H 'Content-Type: application/json' \
     --data-binary @- <<JSON | python3 -c 'import json,sys; print(json.load(sys.stdin)["access_token"])'
