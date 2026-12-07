@@ -1417,6 +1417,29 @@ the record of what is pinned, and `frontend/Dockerfile` says why. To see
 what a release asks for before deciding a pin, read its `go.mod`
 (`go mod download -json github.com/caddyserver/caddy/v2@<version>`).
 
+## The dashboard's screens are rendered by hand, and some states are made in the browser
+
+`ci-cd.yml`'s `screens` job (Phase 44 batch 5) renders every route in
+`frontend/src/routes/` at 390, 768 and 1440 px wide, and uploads the
+screenshots with a `manifest.json` as the `screens` artifact. It runs only
+on a run started by hand with `screens` ticked. `gate` does not need it, so
+it holds no pull request, and such a run never publishes or deploys, even
+on `main` with `deploy` ticked: tick one or the other.
+
+Only the populated state is the stack's own data. The empty, error, loading
+and overflowing states are made in the browser, by answering the page's own
+requests to `/api/`:
+- **empty:** lists emptied, or 404 for a record's page;
+- **error:** 500;
+- **loading:** never answered;
+- **overflowing:** lists repeated twelve times, and display text lengthened.
+
+So a screenshot shows how the dashboard draws such an answer, not that the
+API can produce it. The e2e stack holds no incident, so an incident's own
+pages are not rendered. The manifest's contrast figures take the nearest
+opaque background and leave out opacity, images and gradients, so they are
+a lead to look at, not a WCAG verdict.
+
 ## SARIF annotations on Culprit's own pull requests
 
 `culprit check --format sarif` writes a valid file, and the `self-check` CI

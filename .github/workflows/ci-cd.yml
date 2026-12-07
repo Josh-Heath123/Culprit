@@ -35,6 +35,10 @@ on:
         description: Deploy main to the VM after every gate passes (the VM must be back online first).
         type: boolean
         default: false
+      screens:
+        description: Render the dashboard's screens for the review (the screens job); never publishes or deploys.
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -788,6 +792,59 @@ jobs:
           path: frontend/test-results/**/*.png
           if-no-files-found: ignore
 
+  # Phase 44 batch 5 (decision 2): the dashboard's screens, for the review
+  # to judge. Every route in frontend/src/routes/ at 390, 768 and 1440 px,
+  # populated, empty, error, loading and overflowing, with a manifest of
+  # what each screenshot shows (frontend/screens/screens.spec.ts), uploaded
+  # as the `screens` artifact. Evidence, not a check: only a hand-started
+  # run that ticks `screens` runs it, `gate` does not need it, and no job
+  # needs it. Such a run reaches neither publish nor deploy, which both
+  # require `!inputs.screens` (scripts/tests/test_ci_workflow.py evaluates
+  # every hand-started combination). The stack is the e2e `stub` leg's
+  # quickstart, signed in as its own generated admin.
+  screens:
+    if: github.event_name == 'workflow_dispatch' && inputs.screens
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      QUICKSTART_NARRATOR_STUB: "1"
+      QUICKSTART_NARRATOR_STUB_PORT: "11435"
+      LLM_PROVIDER: ollama
+      NARRATOR_MODEL: stub
+      OLLAMA_URL: http://narrator-stub:11434
+      NARRATOR_RETRY_SECONDS: "5"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Install just
+        run: sudo apt-get update -q && sudo apt-get install -y -q just
+      - name: Install the frontend and Chromium for Playwright
+        run: |
+          cd frontend
+          npm ci
+          npx playwright install --with-deps chromium
+      - name: Quickstart, under a pseudo-terminal (builds every image from this commit)
+        env:
+          QUICKSTART_HTTP_PORT: "8088"
+        run: script -qefc "just quickstart" /dev/null
+      - name: Every route, every state, three widths
+        env:
+          QUICKSTART_HTTP_PORT: "8088"
+          CULPRIT_SCREENS_DIR: ${{ github.workspace }}/screens
+          CI: "true"
+        run: just screens
+      - name: Keep the screens
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: screens
+          path: screens
+          if-no-files-found: error
+
   # Phase 35 part 2: the investigation and verification records from the
   # same agent loop are identical with narration on and off, apart from
   # their ids and times (scripts/narration_parity.py).
@@ -837,7 +894,7 @@ jobs:
   # not need this job, so the ruleset's one required check is unchanged.
   publish:
     needs: gate
-    if: github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.deploy && github.ref == 'refs/heads/main')
+    if: github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.deploy && !inputs.screens && github.ref == 'refs/heads/main')
     uses: ./.github/workflows/images.yml
     permissions:
       contents: read
@@ -850,7 +907,7 @@ jobs:
   deploy:
     needs: [publish, e2e]
     # By hand only, from main: never on a push (see the header).
-    if: github.event_name == 'workflow_dispatch' && inputs.deploy && github.ref == 'refs/heads/main'
+    if: github.event_name == 'workflow_dispatch' && inputs.deploy && !inputs.screens && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     # No green run among the last ten (deploy is paused); it took 1.3
     # minutes when it last ran, in August: the floor.

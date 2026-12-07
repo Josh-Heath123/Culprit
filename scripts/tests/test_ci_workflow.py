@@ -44,6 +44,7 @@ NOT_GATED = {
     "gate": "the gate itself",
     "deploy": "runs only on a hand-started run of main, after publish and e2e",
     "publish": "needs gate: an image is pushed only once every check passed (F44-008)",
+    "screens": "runs only on a hand-started run that asks for it: screenshots for the review, not a check",
 }
 
 GROUP = (
@@ -650,6 +651,7 @@ PERMISSIONS = {
             "migration-round-trip": READ,
             "e2e": READ,
             "narration-parity": READ,
+            "screens": READ,
             # Both call images.yml, whose jobs cannot hold more than this.
             "build": {**READ, "packages": "write", **ATTEST},
             "publish": {**READ, "packages": "write", **ATTEST},
@@ -1029,3 +1031,120 @@ def test_a_ref_pushed_on_but_not_guarded_is_named():
     on["push"]["branches"] = [*on["push"]["branches"], "release"]
     problems = check_publish_guard(load(WORKFLOWS / "images.yml"), ci_cd)
     assert any("refs/heads/release" in p for p in problems), problems
+
+
+# ---- the screens, started by hand (Phase 44 batch 5, decision 2) ----------
+#
+# `screens` renders the dashboard for the review and is evidence, not a
+# check, so `gate` does not need it (it is skipped on every other run). A
+# run started for it must not reach `publish` or `deploy`, whatever else was
+# ticked and whichever ref it was started on: the conditions are evaluated
+# here over every hand-started combination, not read as text.
+
+SCREENS_IF = "github.event_name == 'workflow_dispatch' && inputs.screens"
+
+#: A GitHub expression, as these workflows write them, turned into Python.
+EXPRESSION_TOKEN = re.compile(r"\s*(\|\||&&|==|!=|!|\(|\)|'[^']*'|[A-Za-z_][\w.\-]*(?:\(\))?)")
+
+
+def evaluate(condition: str, context: dict) -> bool:
+    """`condition` (an `if:`) under `context`: names to values. `always()`
+    and `success()` are true; a name the context lacks is an error."""
+    text = condition.strip()
+    if text.startswith("${{") and text.endswith("}}"):
+        text = text[3:-2].strip()
+    out, position = [], 0
+    while position < len(text):
+        match = EXPRESSION_TOKEN.match(text, position)
+        if not match:
+            raise ValueError(f"cannot read {text[position:]!r} in {condition!r}")
+        token = match.group(1)
+        position = match.end()
+        if token == "||":
+            out.append(" or ")
+        elif token == "&&":
+            out.append(" and ")
+        elif token == "!":
+            out.append(" not ")
+        elif token in ("==", "!=", "(", ")"):
+            out.append(f" {token} ")
+        elif token.startswith("'"):
+            out.append(repr(token[1:-1]))
+        elif token in ("always()", "success()"):
+            out.append(" True ")
+        else:
+            if token not in context:
+                raise KeyError(f"{token} in {condition!r}")
+            out.append(repr(context[token]))
+    return bool(eval("".join(out), {"__builtins__": {}}))  # noqa: S307 - our own tokens only
+
+
+def hand_started_runs() -> list[dict]:
+    return [
+        {"github.event_name": "workflow_dispatch", "github.ref": ref,
+         "inputs.deploy": deploy, "inputs.screens": screens}
+        for ref in ("refs/heads/main", "refs/heads/phase-44-b5")
+        for deploy in (False, True)
+        for screens in (False, True)
+    ]
+
+
+def check_screens(workflow: dict) -> list[str]:
+    """Why a run started for the screens could publish or deploy, or the
+    screens could run when nobody asked for them; [] when neither."""
+    jobs = workflow["jobs"]
+    on = workflow.get("on") or workflow[True]
+    problems = []
+    inputs = (on.get("workflow_dispatch") or {}).get("inputs", {})
+    screens_input = inputs.get("screens", {})
+    if screens_input.get("type") != "boolean" or screens_input.get("default") is not False:
+        problems.append("workflow_dispatch has no `screens` boolean input, default false")
+    screens = jobs.get("screens")
+    if screens is None:
+        return [*problems, "the workflow has no screens job"]
+    if screens.get("if") != SCREENS_IF:
+        problems.append(f"screens runs if {screens.get('if')!r}, not {SCREENS_IF!r}")
+    for name, job in jobs.items():
+        if "screens" in needs_of(job):
+            problems.append(f"{name} needs screens: the screens are evidence, never a step on the way")
+    for event in ("push", "pull_request"):
+        run = {"github.event_name": event, "github.ref": "refs/heads/main",
+               "inputs.deploy": False, "inputs.screens": False}
+        if evaluate(screens.get("if", "true"), run):
+            problems.append(f"screens runs on a {event}")
+    for run in hand_started_runs():
+        if not run["inputs.screens"]:
+            if evaluate(screens.get("if", "true"), run):
+                problems.append(f"screens runs when not asked for: {run}")
+            continue
+        for name in ("publish", "deploy"):
+            if evaluate(jobs[name].get("if", "true"), run):
+                problems.append(f"{name} runs on a run started for the screens: {run}")
+    return problems
+
+
+def test_a_run_started_for_the_screens_reaches_neither_publish_nor_deploy(workflow):
+    assert check_screens(workflow) == []
+
+
+def test_a_publish_that_a_screens_run_reaches_is_named(workflow):
+    jobs = {**workflow["jobs"], "publish": {**workflow["jobs"]["publish"],
+            "if": "github.event_name == 'push' || github.event_name == 'workflow_dispatch'"}}
+    problems = check_screens({**workflow, "jobs": jobs})
+    assert any(p.startswith("publish runs on a run started for the screens") for p in problems), problems
+
+
+def test_screens_that_run_unasked_are_named(workflow):
+    jobs = {**workflow["jobs"], "screens": {**workflow["jobs"].get("screens", {}), "if": "always()"}}
+    problems = check_screens({**workflow, "jobs": jobs})
+    assert any("screens runs on a push" in p for p in problems), problems
+
+
+def test_the_expression_reader_reads_what_the_workflow_writes():
+    run = {"github.event_name": "workflow_dispatch", "github.ref": "refs/heads/main",
+           "inputs.deploy": True, "inputs.screens": False}
+    assert evaluate("${{ github.event_name == 'push' || (github.event_name == 'workflow_dispatch' "
+                    "&& inputs.deploy && github.ref == 'refs/heads/main') }}", run)
+    assert not evaluate("github.event_name == 'workflow_dispatch' && !inputs.deploy", run)
+    with pytest.raises(KeyError):
+        evaluate("inputs.unknown", run)
