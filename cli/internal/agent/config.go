@@ -38,6 +38,7 @@ import (
 	"gopkg.in/yaml.v3"
 
 	"github.com/josh-heath123/culprit/cli/internal/capability"
+	"github.com/josh-heath123/culprit/cli/internal/docs"
 )
 
 // yamlErrorLine finds the line number in a yaml.v3 syntax error.
@@ -274,8 +275,8 @@ func parseEnvironment(path, name string, node *yaml.Node) (capability.Grants, er
 		case strings.HasSuffix(grant, ".write"):
 			return fail(key.Line, "%s: no write capability exists; Culprit never changes what it reads", where)
 		case !capability.Known(grant):
-			return fail(key.Line, "%s: not a capability (docs/PERMISSIONS.md lists them); "+
-				"a typo here is a permission you believe you gave and did not", where)
+			return fail(key.Line, "%s: not a capability (%s lists them); "+
+				"a typo here is a permission you believe you gave and did not", where, docs.Permissions)
 		}
 		if _, duplicate := raw[grant]; duplicate {
 			return fail(key.Line, "%s is given twice", where)

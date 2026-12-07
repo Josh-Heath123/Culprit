@@ -27,6 +27,7 @@ import (
 
 	"github.com/josh-heath123/culprit/cli/internal/check"
 	"github.com/josh-heath123/culprit/cli/internal/diverge"
+	"github.com/josh-heath123/culprit/cli/internal/docs"
 	"github.com/josh-heath123/culprit/cli/internal/extract"
 	"github.com/josh-heath123/culprit/cli/internal/model"
 	"github.com/josh-heath123/culprit/cli/internal/render"
@@ -153,8 +154,11 @@ OBSERVED (what a running system answers) — and reports where they disagree.
   culprit mcp           serve these tools to a coding agent over MCP
   culprit version       print this binary's version
 
-Nothing writes to the system under test. docs/PROBES.md says what each
-probe asks of a running system, and docs/PERMISSIONS.md what to grant it.`,
+Nothing writes to the system under test.
+
+  culprit.yaml, every key:            ` + docs.Manifest + `
+  what each probe asks of a system:   ` + docs.Probes + `
+  what to grant it:                   ` + docs.Permissions,
 		SilenceUsage:  true,
 		SilenceErrors: true,
 		Version:       Version,
@@ -316,9 +320,9 @@ func resolveManifestPath(explicit string) (string, error) {
 		parent := filepath.Dir(directory)
 		if parent == directory {
 			return "", fmt.Errorf(
-				"no culprit.yaml found here or in any parent directory. " +
-					"Create one describing your components, or pass -f. " +
-					"See docs/EXTRACTOR_PROTOCOL.md")
+				"no culprit.yaml found here or in any parent directory. "+
+					"Create one describing your components, or pass -f. "+
+					"Every key it can hold: %s", docs.Manifest)
 		}
 		directory = parent
 	}

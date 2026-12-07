@@ -1417,6 +1417,19 @@ the record of what is pinned, and `frontend/Dockerfile` says why. To see
 what a release asks for before deciding a pin, read its `go.mod`
 (`go mod download -json github.com/caddyserver/caddy/v2@<version>`).
 
+## A message's links point at main's documents, not this binary's
+
+Where an error or the help sends you to a document, it names the user's
+documents (the culprit.yaml reference `docs/MANIFEST.md`, GUIDE, INSTALL,
+LIMITS, PERMISSIONS, PROBES and the extractor protocol) by their URL on
+GitHub, `https://github.com/Josh-Heath123/Culprit/blob/main/docs/…`, never
+a path inside a repository you may not have. The links point at `main`, so
+a binary older than `main` may send you to text that describes a newer
+version: read the document at the tag of your release
+(`…/blob/v<version>/docs/…`) when the two disagree. Since Phase 44 batch 5
+no message names a plan document, a phase, a ruling or a plan's section;
+a test over every string literal in the binary holds that.
+
 ## Every command finds culprit.yaml by searching upward, probe included
 
 Without `-f`, every command that reads `culprit.yaml` (or `culprit.yml`)
@@ -3203,7 +3216,8 @@ a `!!binary` that decodes to `budgets`. Both readers now take their
 top-level keys from one list (`shared/tests/manifest_keys.json`), so a key
 added to one is added to both; an older binary reading a newer manifest
 names the key it does not know and stops. Within a section, fields the
-binary does not read are still ignored.
+binary does not read were still ignored then; since the next entry (one
+type per field) an unknown key at any level is refused.
 
 **One type per field (Q28, Phase 37 part 2).** Every field of
 `culprit.yaml` has one type, written down once

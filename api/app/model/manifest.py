@@ -629,7 +629,7 @@ class Manifest(BaseModel):
             if name == BUILD_ENVIRONMENT:
                 raise ValueError(
                     f"{where}: the name {BUILD_ENVIRONMENT!r} is reserved for the build's own "
-                    "facts (Phase 38 part 1); name this environment something else"
+                    "facts; name this environment something else"
                 )
             allowlist = spec.grants.get(Capability("process.exec.allowlist"), ())
             for command, argv in spec.exec.items():

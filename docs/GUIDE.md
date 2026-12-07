@@ -277,6 +277,9 @@ Then reproduce [the README's first capture](../README.md#see-it-work):
 cd cli && culprit check -f testdata/demo/culprit.yaml
 ```
 
+Every key `culprit.yaml` can hold, with its type and what it does, is in
+[the culprit.yaml reference](MANIFEST.md).
+
 No release binaries are published yet; `scripts/install.sh` will download one
 once there is a release to download. Until then, build from source as above.
 

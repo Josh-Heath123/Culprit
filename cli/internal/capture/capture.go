@@ -53,6 +53,7 @@ import (
 	"time"
 
 	"github.com/josh-heath123/culprit/cli/internal/capability"
+	"github.com/josh-heath123/culprit/cli/internal/docs"
 	"github.com/josh-heath123/culprit/cli/internal/extract"
 	"github.com/josh-heath123/culprit/cli/internal/model"
 )
@@ -173,8 +174,8 @@ func Run(ctx context.Context, options Options) (model.CaptureBundle, error) {
 		names := options.Manifest.EnvironmentNames()
 		if len(names) == 0 {
 			return model.CaptureBundle{}, fmt.Errorf(
-				"culprit.yaml declares no environments; add an `environments:` section " +
-					"(see docs/PERMISSIONS.md)")
+				"culprit.yaml declares no environments; add an `environments:` section "+
+					"(%s says what it holds)", docs.Manifest)
 		}
 		return model.CaptureBundle{}, fmt.Errorf("no environment named %q in culprit.yaml (declared: %s)",
 			options.Environment, strings.Join(names, ", "))
