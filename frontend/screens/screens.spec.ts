@@ -4,13 +4,15 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 
-import { test, type Page, type Route } from "@playwright/test";
+import { expect, test, type Page, type Route } from "@playwright/test";
 
 import { go, open, state } from "../e2e/fixtures.ts";
 
 /** The dashboard's screens, for the review to judge (Phase 44 batch 5,
  * decision 2; docs/FIELD_READINESS_PLAN.md §4.7). Evidence, not a check:
- * nothing here fails on what it sees. It renders every route in
+ * nothing here fails on what it sees, with one exception: a state that
+ * answered none of the /api/ requests the populated page made was never
+ * drawn (its picture is the populated one), and that fails the run. It renders every route in
  * src/routes/ at 390, 768 and 1440 px wide, in five states, and records
  * beside each screenshot what a picture cannot show: console errors,
  * horizontal overflow, and text below WCAG 2.2 AA contrast.
@@ -50,6 +52,9 @@ interface Screen {
 
 interface Entry {
   file: string;
+  /** /api/ requests the page made under this state (populated), or that
+   * this state answered (every other state). */
+  apiRequests?: number;
   route: string;
   path: string;
   state: State;
@@ -250,7 +255,14 @@ function record(entry: Entry): void {
   writeFileSync(path.join(OUT, "manifest.json"), JSON.stringify(entries, null, 2) + "\n");
 }
 
-async function shoot(page: Page, screen: Screen, how: State, errors: string[], note?: string): Promise<void> {
+async function shoot(
+  page: Page,
+  screen: Screen,
+  how: State,
+  errors: string[],
+  note?: string,
+  apiRequests?: number,
+): Promise<void> {
   for (const width of WIDTHS) {
     await page.setViewportSize({ width, height: 900 });
     await page.waitForTimeout(250);
@@ -269,6 +281,7 @@ async function shoot(page: Page, screen: Screen, how: State, errors: string[], n
       horizontalOverflowPx: Math.max(0, overflow),
       contrastBelowAA: await contrast(page),
       ...(note ? { note } : {}),
+      ...(apiRequests === undefined ? {} : { apiRequests }),
     });
   }
 }
@@ -350,24 +363,43 @@ test("every route, every state, three widths", async ({ browser }, testInfo) => 
     });
   }
 
+  // A state that answered none of the requests the populated page made
+  // was never drawn: its picture is the populated one.
+  const populatedRequests = new Map<string, number>();
+  const notDrawn: string[] = [];
+  let apiRequests = 0;
+  let stateAnswers = 0;
+  page.on("request", (request) => {
+    if (API.test(request.url())) apiRequests += 1;
+  });
+
   for (const screen of screens) {
     for (const how of STATES) {
       const held: Route[] = [];
-      const handler = (route: Route) => answer(route, how, screen.record ?? false, held);
+      const handler = (route: Route) => {
+        stateAnswers += 1;
+        return answer(route, how, screen.record ?? false, held);
+      };
       if (how !== "populated") await page.route(API, handler);
       // Leave first, so the route's data is requested again under this state.
       await go(page, "/no-such-page");
       await page.waitForTimeout(200);
       errors.length = 0;
+      apiRequests = 0;
+      stateAnswers = 0;
       await go(page, screen.path());
       await settle(page, () => inFlight, how);
-      await shoot(page, screen, how, errors);
+      const made = how === "populated" ? apiRequests : stateAnswers;
+      if (how === "populated") populatedRequests.set(screen.name, made);
+      else if (made === 0 && (populatedRequests.get(screen.name) ?? 0) > 0) notDrawn.push(`${screen.name}--${how}`);
+      await shoot(page, screen, how, errors, undefined, made);
       if (how !== "populated") await page.unroute(API, handler);
       for (const route of held) await route.abort().catch(() => undefined);
       inFlight = Math.max(0, inFlight);
     }
   }
   await context.close();
+  expect(notDrawn, "states that answered none of the page's /api/ requests, so were never drawn").toEqual([]);
 });
 
 /** The first incident the incidents page is sent, read from its own
