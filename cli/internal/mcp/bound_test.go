@@ -205,3 +205,56 @@ func TestAnAnswerWhoseFieldsAloneAreOverTheBoundEmptiesItsLists(t *testing.T) {
 		t.Errorf("left_out says %v, not the 5 items left out", left)
 	}
 }
+
+// Every bound from just above the smallest answer to past the whole one
+// holds the answer at or under it, to the byte (F44-129). The tests above
+// stop well short of the bound, so letting an answer through up to 200
+// bytes over it passed them all. Items of uneven sizes, in lists of
+// several sizes and depths, so a cut lands at every distance from the
+// bound.
+func TestEveryBoundIsHeldToTheByte(t *testing.T) {
+	uneven := func(prefix string, n int) []any {
+		out := make([]any, n)
+		for index := range out {
+			out[index] = map[string]any{"id": fmt.Sprintf("%s-%d", prefix, index), "detail": strings.Repeat("y", (index*37)%61)}
+		}
+		return out
+	}
+	answer := map[string]any{
+		"kind":     "walk",
+		"readings": uneven("reading", 23),
+		"edges":    uneven("edge", 9),
+		"walk":     map[string]any{"hops": uneven("hop", 14), "note": "a field outside every list"},
+	}
+	whole, err := encodeJSON(answer)
+	if err != nil {
+		t.Fatal(err)
+	}
+	bound := func(maxBytes int) []byte {
+		t.Helper()
+		result, err := Encode(Result{Structured: answer}, maxBytes, "ask for less")
+		if err != nil {
+			t.Fatal(err)
+		}
+		_, raw := structured(t, result)
+		return raw
+	}
+	// The smallest answer: every list emptied, the notice naming each. Its
+	// size moves by a few bytes with the bound's own digits.
+	smallest := len(bound(1))
+	from := smallest + len(fmt.Sprint(len(whole)))
+	checked := 0
+	for maxBytes := from; maxBytes <= len(whole)+50; maxBytes++ {
+		raw := bound(maxBytes)
+		if len(raw) > maxBytes {
+			t.Fatalf("a bound of %d bytes let through an answer of %d (%d over)", maxBytes, len(raw), len(raw)-maxBytes)
+		}
+		if maxBytes >= len(whole) && string(raw) != string(whole) {
+			t.Fatalf("an answer of %d bytes under a bound of %d was changed", len(whole), maxBytes)
+		}
+		checked++
+	}
+	if checked < 1000 {
+		t.Fatalf("only %d bounds were checked, from %d to %d", checked, from, len(whole)+50)
+	}
+}
