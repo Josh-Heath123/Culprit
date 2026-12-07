@@ -104,7 +104,7 @@ grants allow no capture, the investigation says so.`,
 	command.Flags().BoolVar(&noPlugins, "no-plugins", false, "extract INTENT with the built-in artefact readers only")
 	command.Flags().DurationVar(&pluginTimeout, "plugin-timeout", 90*time.Second, "how long any one extractor plugin may run")
 	command.Flags().DurationVar(&timeout, "timeout", 10*time.Second, "per-operation network timeout")
-	command.Flags().StringVar(&stateDir, "state-dir", defaultStateDir(), "where to keep the investigation for `culprit verify` ($CULPRIT_STATE_DIR)")
+	command.Flags().StringVar(&stateDir, "state-dir", defaultStateDir(), "where to keep the investigation for culprit verify ($CULPRIT_STATE_DIR)")
 	return command
 }
 

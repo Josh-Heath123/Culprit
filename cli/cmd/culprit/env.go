@@ -138,7 +138,7 @@ envelope then carries (never a report). --format text is for reading.`,
 	command.Flags().StringVarP(&outputPath, "output", "o", "",
 		"write to this file instead of stdout")
 	command.Flags().StringVar(&signKey, "sign-key", "",
-		"sign the envelope with this Ed25519 private key (PKCS#8 PEM, as `openssl genpkey -algorithm ed25519` writes)")
+		"sign the envelope with this Ed25519 private key (PKCS#8 PEM, as openssl genpkey -algorithm ed25519 writes)")
 	command.Flags().StringSliceVar(&only, "component", nil,
 		"capture only these components (repeatable)")
 	command.Flags().DurationVar(&timeout, "command-timeout", 30*time.Second,

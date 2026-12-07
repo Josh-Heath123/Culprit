@@ -58,8 +58,9 @@ func newProbeCommand() *cobra.Command {
 		Long: `Runs named probes against a subject and reports what came back.
 
 A target is a subject URI: a component (component:orders-api), a
-connection (connection:orders-api->payments-api), or an auth relationship
-(auth:web->orders-api/audience).
+connection (connection:orders-api->payments-api), an HTTP route of a
+component ("http:orders-api/GET /orders", quoted for the space), or an
+auth relationship (auth:web->orders-api/audience).
 
 Every probe declares the capabilities it needs, and the runner refuses to
 execute one whose capabilities this environment does not grant — that
@@ -68,13 +69,7 @@ returns inconclusive with a reason rather than a guess.
 
 Nothing here writes to the system under test. No probe declares
 effect: mutate, no *.write capability exists, and the HTTP client has no
-method that can send a body.
-
-Examples:
-  culprit probe --list
-  culprit probe connection:orders-api->payments-api --env staging
-  culprit probe component:orders-api -p probe.net.tls_validity \
-      --input host=orders.example.com --input port=443`,
+method that can send a body.`,
 		Args: cobra.MaximumNArgs(1),
 		RunE: func(command *cobra.Command, args []string) error {
 			catalogue := probe.BuiltIn()

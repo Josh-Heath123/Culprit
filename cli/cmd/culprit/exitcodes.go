@@ -98,6 +98,9 @@ var exitCodes = map[string]map[int]string{
 		exitOK:    "the client closed the session",
 		exitError: "it could not run",
 	},
+	"culprit version": {
+		exitOK: "the version was printed",
+	},
 	// cobra's own commands.
 	"culprit help": {
 		exitOK: "the help was printed",

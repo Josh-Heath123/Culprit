@@ -138,16 +138,23 @@ func newRootCommand() *cobra.Command {
 	root := &cobra.Command{
 		Use:   "culprit",
 		Short: "Find out what your system is supposed to do, and what it actually does",
-		Long: `culprit builds three planes of truth about a system —
-INTENT (what it is supposed to do), CONFIGURED (what an environment is
-set up to do) and OBSERVED (what actually happened) — and reports where
-they diverge.
+		Long: `culprit builds three planes of truth about a system — INTENT (what it is
+supposed to do), CONFIGURED (what an environment is set up to do) and
+OBSERVED (what a running system answers) — and reports where they disagree.
 
-This build implements the INTENT plane (culprit intent, culprit check),
-the CONFIGURED plane (culprit env capture, culprit diff) and the
-OBSERVED plane (culprit probe). See docs/DIAGNOSTIC_PLAN.md,
-docs/PROBES.md for what each probe asks of a running system, and
-docs/PERMISSIONS.md before granting it access to an environment.`,
+  culprit intent        print what the repository says the system should do
+  culprit check         compare the repository with itself, for CI
+  culprit env capture   read what an environment is configured to do
+  culprit diff          compare two environments, and each with the repository
+  culprit probe         take one read-only reading from a running system
+  culprit diagnose      walk from a symptom to its root cause, citing readings
+  culprit verify        measure again after a fix, and judge whether it fixed it
+  culprit agent         run probes and walks where your services run
+  culprit mcp           serve these tools to a coding agent over MCP
+  culprit version       print this binary's version
+
+Nothing writes to the system under test. docs/PROBES.md says what each
+probe asks of a running system, and docs/PERMISSIONS.md what to grant it.`,
 		SilenceUsage:  true,
 		SilenceErrors: true,
 		Version:       Version,
@@ -161,7 +168,9 @@ docs/PERMISSIONS.md before granting it access to an environment.`,
 	root.AddCommand(newVerifyCommand())
 	root.AddCommand(newAgentCommand())
 	root.AddCommand(newMCPCommand())
+	root.AddCommand(newVersionCommand())
 	withExitCodes(root)
+	withExamples(root)
 	return root
 }
 
