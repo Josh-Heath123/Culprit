@@ -255,9 +255,7 @@ named), not_resolved, regressed, changed_underneath, inconclusive.
 Run it from where the diagnosis ran, and say so with --from as diagnose
 did: probes see what their vantage sees, and a verification run anywhere
 else is refused rather than judged. Nothing is changed and nothing is
-uploaded.
-
-Exit codes: 0 verified, 1 any other verdict, 2 the command could not run.`,
+uploaded.`,
 		Args: cobra.ExactArgs(1),
 		RunE: func(command *cobra.Command, args []string) error {
 			if format != "text" && format != "json" {

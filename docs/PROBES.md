@@ -556,13 +556,15 @@ installed and a team that does not.
 
 ## Exit codes
 
-The same contract every other command keeps:
+The same convention as every other command (`culprit probe --help` states
+it, from the binary's one table):
 
 | Code | Meaning |
 |---|---|
-| `0` | No probe failed. Inconclusive and refused readings are **not** failures — neither established that anything is wrong. |
-| `1` | At least one probe returned `fail`. |
+| `0` | A reading passed and none failed (or `--list` printed the catalogue). |
+| `1` | At least one reading returned `fail`. |
 | `2` | Culprit could not run: a bad target, an unreadable manifest, an undeclared environment. |
+| `3` | No reading passed or failed: each was refused or inconclusive. Neither establishes that anything is wrong, and neither that anything is right; stderr says how many of each (Phase 44 batch 5; it was `0`). |
 
 ## Measured again, never reused — `culprit verify`
 

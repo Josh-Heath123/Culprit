@@ -73,10 +73,7 @@ investigation for POST /investigations.
 Before the walk, the environment is captured under its own grants, and the
 investigation, the request behind each reading and that capture are kept
 in --state-dir, so ` + "`culprit verify <id>`" + ` can check a fix later. When the
-grants allow no capture, the investigation says so.
-
-Exit codes: 0 a complete diagnosis, 1 a partial one (it says why), 2 the
-command could not run.`,
+grants allow no capture, the investigation says so.`,
 		Args: cobra.ExactArgs(1),
 		RunE: func(command *cobra.Command, args []string) error {
 			investigation, err := runDiagnose(command.Context(), diagnoseInput{

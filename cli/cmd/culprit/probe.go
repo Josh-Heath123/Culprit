@@ -112,18 +112,32 @@ Examples:
 				return err
 			}
 
-			// The same exit-code contract every other command keeps:
-			// 0 clean, 1 findings, 2 execution error. A failing probe is a
-			// finding; inconclusive and refused are not, because neither
-			// established that anything is wrong.
-			failures := 0
+			// The same exit codes as every other command (exitcodes.go). A
+			// failing reading is a finding (1); inconclusive and refused are
+			// not, because neither established that anything is wrong, and
+			// if no reading passed or failed, nothing was checked (3).
+			failures, judged := 0, 0
+			refused, inconclusive := 0, 0
 			for _, reading := range readings {
-				if reading.Verdict == model.VerdictFail {
+				switch reading.Verdict {
+				case model.VerdictFail:
 					failures++
+					judged++
+				case model.VerdictPass:
+					judged++
+				case model.VerdictRefused:
+					refused++
+				default:
+					inconclusive++
 				}
 			}
 			if failures > 0 {
 				return &findingsError{count: failures, threshold: "fail"}
+			}
+			if judged == 0 {
+				return &nothingCheckedError{why: fmt.Sprintf(
+					"no reading passed or failed: %d refused and %d inconclusive, each with its reason above",
+					refused, inconclusive)}
 			}
 			return nil
 		},

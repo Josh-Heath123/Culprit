@@ -31,6 +31,12 @@ environments:
       net.dns.resolve: true
 `
 
+// nothingChecked: the run ended in exit 3 (exitcodes.go).
+func nothingChecked(err error) bool {
+	var nothing *nothingCheckedError
+	return errors.As(err, &nothing)
+}
+
 func writeProbeFixture(t *testing.T) string {
 	t.Helper()
 	path := filepath.Join(t.TempDir(), "culprit.yaml")
@@ -96,8 +102,10 @@ func TestProbeRefusesWhatIsNotGrantedAndSaysWhich(t *testing.T) {
 	stdout, err := run(t, "probe", "component:orders-api", "-f", path,
 		"--env", "staging", "-p", "probe.net.tcp_connect",
 		"--input", "host=127.0.0.1", "--input", "port=9")
-	if err != nil {
-		t.Fatalf("a refusal is not a finding and must exit zero, got %v", err)
+	// A refusal is not a finding (1); with no reading that passed or
+	// failed, nothing was checked (3, F44-018; it was 0).
+	if !nothingChecked(err) {
+		t.Fatalf("a run of refusals must exit 3, nothing checked; got %v", err)
 	}
 	if !strings.Contains(stdout, "REFUSED") {
 		t.Errorf("expected a refusal section:\n%s", stdout)
@@ -115,8 +123,8 @@ func TestProbeWithNoEnvironmentGrantsNothing(t *testing.T) {
 	path := writeProbeFixture(t)
 	stdout, err := run(t, "probe", "component:orders-api", "-f", path,
 		"-p", "probe.net.dns_resolve", "--input", "host=example.com")
-	if err != nil {
-		t.Fatalf("probe: %v", err)
+	if !nothingChecked(err) {
+		t.Fatalf("probe: want nothing checked (exit 3), got %v", err)
 	}
 	if !strings.Contains(stdout, "REFUSED") {
 		t.Errorf("without --env nothing should be granted:\n%s", stdout)
@@ -148,8 +156,8 @@ func TestProbeJSONOutputCarriesRefusals(t *testing.T) {
 	path := writeProbeFixture(t)
 	stdout, err := run(t, "probe", "component:orders-api", "-f", path,
 		"--env", "staging", "-p", "probe.db.connect", "--format", "json", "--no-plugins")
-	if err != nil {
-		t.Fatalf("probe: %v", err)
+	if !nothingChecked(err) {
+		t.Fatalf("probe: want nothing checked (exit 3), got %v", err)
 	}
 	// A no-grant run that produced an empty, clean-looking report was a
 	// real defect in Phase 30's first audit. The refusals must be in the

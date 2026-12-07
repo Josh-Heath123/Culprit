@@ -45,15 +45,29 @@ func run(t *testing.T, arguments ...string) (string, error) {
 }
 
 // TestExitCodeContract is Phase 29 field 7, which names the codes
-// explicitly: 0 clean, 1 findings, 2 execution error. They are a
-// contract with every CI script written against the first release, so
-// they are asserted rather than assumed.
+// explicitly: 0 clean, 1 findings, 2 execution error; and since Phase 44
+// batch 5 (F44-018), 3 ran but nothing was checked. They are a contract
+// with every CI script written against the first release, so they are
+// asserted rather than assumed.
 func TestExitCodeContract(t *testing.T) {
 	t.Run("a clean repository exits zero", func(t *testing.T) {
-		_, err := run(t, "check", "-f", filepath.Join(faultsDir, "clean", "culprit.yaml"),
+		// Facts compared, and none disagree.
+		_, err := run(t, "check", "-f", filepath.Join("..", "..", "testdata", "fixtures", "react-web", "culprit.yaml"),
 			"--no-plugins")
 		if err != nil {
 			t.Fatalf("expected a clean exit, got %v", err)
+		}
+	})
+
+	t.Run("a repository with nothing to compare is not clean", func(t *testing.T) {
+		// faults/clean declares no source root, so no fact is extracted.
+		// This subtest asserted exit 0 until F44-018: "No divergences. 0
+		// fact(s) compared" was a green CI run that checked nothing.
+		_, err := run(t, "check", "-f", filepath.Join(faultsDir, "clean", "culprit.yaml"),
+			"--no-plugins")
+		var nothing *nothingCheckedError
+		if !errors.As(err, &nothing) {
+			t.Fatalf("expected nothing checked (exit 3), got %v", err)
 		}
 	})
 
@@ -164,8 +178,10 @@ func TestTheGateSaysWhyAnUnknownFindingFailedIt(t *testing.T) {
 
 func TestOutputFileIsWrittenAndStdoutStaysQuiet(t *testing.T) {
 	destination := filepath.Join(t.TempDir(), "culprit.sarif")
+	// A fixture that compares facts, so the run is clean (exit 0); one
+	// that compares none exits 3 since F44-018.
 	stdout, err := run(t, "check",
-		"-f", filepath.Join(faultsDir, "clean", "culprit.yaml"),
+		"-f", filepath.Join("..", "..", "testdata", "fixtures", "react-web", "culprit.yaml"),
 		"--no-plugins", "--format", "sarif", "--output", destination)
 	if err != nil {
 		t.Fatalf("check: %v", err)

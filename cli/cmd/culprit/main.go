@@ -37,24 +37,6 @@ import (
 // is obvious in a bug report instead of claiming to be a release.
 var Version = "dev"
 
-// Exit codes — Phase 29 field 7, verbatim: `0` clean, `1` divergences at
-// or above the configured severity, `2` execution error.
-//
-// **This corrects Phase 28, which had 1 and 2 the other way round.** That
-// binary reserved 2 for findings and used 1 for errors, on the reasonable
-// but wrong assumption that "error" is the lower code. The plan is the
-// contract and it says otherwise, and the plan is right: the useful
-// distinction for a CI script is `if culprit check; then` — clean — with
-// 1 meaning "the tool worked and your build has a problem" and 2 meaning
-// "the tool itself could not run", which is a different alert entirely.
-// Nothing depends on the old numbering: `culprit intent` has no findings
-// and Phase 28 is unreleased.
-const (
-	exitOK       = 0
-	exitFindings = 1
-	exitError    = 2
-)
-
 func main() {
 	os.Exit(execute(os.Args[1:], os.Stdout, os.Stderr))
 }
@@ -82,6 +64,13 @@ func execute(arguments []string, stdout, stderr io.Writer) int {
 		var unverified *verificationError
 		if errors.As(err, &unverified) {
 			return exitFindings
+		}
+		// It ran and checked nothing: not clean, and not a failure to run.
+		// Its report is printed; the line says why nothing was checked.
+		var nothing *nothingCheckedError
+		if errors.As(err, &nothing) {
+			fmt.Fprintln(stderr, errorLine(err))
+			return exitNothingChecked
 		}
 		fmt.Fprintln(stderr, errorLine(err))
 		return exitError
@@ -172,6 +161,7 @@ docs/PERMISSIONS.md before granting it access to an environment.`,
 	root.AddCommand(newVerifyCommand())
 	root.AddCommand(newAgentCommand())
 	root.AddCommand(newMCPCommand())
+	withExitCodes(root)
 	return root
 }
 

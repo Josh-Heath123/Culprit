@@ -1417,6 +1417,25 @@ the record of what is pinned, and `frontend/Dockerfile` says why. To see
 what a release asks for before deciding a pin, read its `go.mod`
 (`go mod download -json github.com/caddyserver/caddy/v2@<version>`).
 
+## Exit 3 means nothing at all was checked, not that something was missed
+
+Every command keeps one convention, stated in its `--help` (Phase 44 batch
+5): `0` clean, `1` a result to stop on, `2` could not run, `3` ran but
+nothing was checked. `3` is narrow:
+- `check`: no fact at all was extracted;
+- `diff`: neither capture holds a fact;
+- `env capture`: the capture is empty;
+- `probe`: no reading passed or failed;
+- `agent verify`: the log has no entries.
+
+A run that checked some things and not others exits by what it did check.
+A `check` that compared the API but could not read the frontend is `0`
+when the API agrees with itself. The "Not checked" list is where the rest
+is: if your CI must judge a gap, fail on that list too. `diagnose` and
+`verify` keep their own meanings within the convention. A walk that could
+not finish is a partial diagnosis (`1`), however few readings it took. A
+verification with no reading to re-measure could not run (`2`).
+
 ## The dashboard's screens are rendered by hand, and some states are made in the browser
 
 `ci-cd.yml`'s `screens` job (Phase 44 batch 5) renders every route in

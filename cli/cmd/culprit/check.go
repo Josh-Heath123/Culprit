@@ -58,10 +58,7 @@ A component that declares a build (build: {vite_manifest: <path>}) has its
 Vite build manifest read, and each entry's first load, gzipped, judged
 against its bundle_gzip_bytes_max budget: an entry over it is a finding of
 severity degrades. Build before you check; a declared build that is not
-there is listed as not checked.
-
-Exit codes: 0 clean, 1 findings at or above --fail-on, 2 the command
-could not run.`,
+there is listed as not checked.`,
 		Args: cobra.NoArgs,
 		RunE: func(command *cobra.Command, _ []string) error {
 			threshold, err := parseFailOn(failOn)
@@ -112,6 +109,12 @@ could not run.`,
 
 			if failed := newFindingsError(result.Result, threshold); failed != nil {
 				return failed
+			}
+			// F44-018: a comparison of zero facts is not clean (exit 3).
+			if len(result.Bundle.Facts) == 0 {
+				return &nothingCheckedError{why: fmt.Sprintf(
+					"no fact was extracted from this repository, so nothing was compared; "+
+						"the %d skipped source(s) in the report say why", len(result.Bundle.Skipped))}
 			}
 			return nil
 		},
