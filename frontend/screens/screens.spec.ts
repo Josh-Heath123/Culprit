@@ -55,6 +55,10 @@ interface Entry {
   /** /api/ requests the page made under this state (populated), or that
    * this state answered (every other state). */
   apiRequests?: number;
+  /** The picture is byte for byte the populated one at this width. Not a
+   * failure (an empty state can be what a page with nothing in it already
+   * shows), but a state the review cannot take as drawn without looking. */
+  samePictureAsPopulated?: boolean;
   route: string;
   path: string;
   state: State;
@@ -248,6 +252,7 @@ async function contrast(page: Page): Promise<Contrast[]> {
 // ---- the routes ------------------------------------------------------------
 
 const entries: Entry[] = [];
+const populatedPictures = new Map<string, Buffer>();
 
 function record(entry: Entry): void {
   entries.push(entry);
@@ -269,7 +274,10 @@ async function shoot(
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
     await page.evaluate(() => window.scrollTo(0, 0));
     const file = `${screen.name}--${how}--${width}.png`;
-    await page.screenshot({ path: path.join(OUT, file), fullPage: true, animations: "disabled" });
+    const picture = await page.screenshot({ path: path.join(OUT, file), fullPage: true, animations: "disabled" });
+    const key = `${screen.name}--${width}`;
+    if (how === "populated") populatedPictures.set(key, picture);
+    const populatedPicture = populatedPictures.get(key);
     record({
       file,
       route: screen.name,
@@ -282,6 +290,7 @@ async function shoot(
       contrastBelowAA: await contrast(page),
       ...(note ? { note } : {}),
       ...(apiRequests === undefined ? {} : { apiRequests }),
+      ...(how !== "populated" && populatedPicture ? { samePictureAsPopulated: picture.equals(populatedPicture) } : {}),
     });
   }
 }
@@ -373,15 +382,23 @@ test("every route, every state, three widths", async ({ browser }, testInfo) => 
     if (API.test(request.url())) apiRequests += 1;
   });
 
-  for (const screen of screens) {
-    for (const how of STATES) {
-      const held: Route[] = [];
-      const handler = (route: Route) => {
-        stateAnswers += 1;
-        return answer(route, how, screen.record ?? false, held);
-      };
-      if (how !== "populated") await page.route(API, handler);
-      // Leave first, so the route's data is requested again under this state.
+  // Each state starts from a full page load and a fresh sign-in, so the
+  // dashboard's query cache holds nothing from another state: moving by
+  // go() alone kept it, and the first run's every state was drawn from
+  // the populated answers (five sign-ins in all, within the API's ten a
+  // minute). The routes are then visited in turn under that state.
+  for (const how of STATES) {
+    let current: Screen = screens[0];
+    const held: Route[] = [];
+    const handler = (route: Route) => {
+      stateAnswers += 1;
+      return answer(route, how, current.record ?? false, held);
+    };
+    if (how !== "populated") await page.route(API, handler);
+    await open(page, "/investigations");
+    for (const screen of screens) {
+      current = screen;
+      // Leave first, so the route's data is requested under this state.
       await go(page, "/no-such-page");
       await page.waitForTimeout(200);
       errors.length = 0;
@@ -393,10 +410,10 @@ test("every route, every state, three widths", async ({ browser }, testInfo) => 
       if (how === "populated") populatedRequests.set(screen.name, made);
       else if (made === 0 && (populatedRequests.get(screen.name) ?? 0) > 0) notDrawn.push(`${screen.name}--${how}`);
       await shoot(page, screen, how, errors, undefined, made);
-      if (how !== "populated") await page.unroute(API, handler);
-      for (const route of held) await route.abort().catch(() => undefined);
-      inFlight = Math.max(0, inFlight);
     }
+    if (how !== "populated") await page.unroute(API, handler);
+    for (const route of held) await route.abort().catch(() => undefined);
+    inFlight = Math.max(0, inFlight);
   }
   await context.close();
   expect(notDrawn, "states that answered none of the page's /api/ requests, so were never drawn").toEqual([]);
