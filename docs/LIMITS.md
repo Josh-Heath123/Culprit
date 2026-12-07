@@ -1410,10 +1410,17 @@ scan in CI is what tells you a fix is due, and `.trivyignore` is not the
 answer when it does. A `replace` also overrides whatever version the Caddy
 release itself asks for, so a pin that is later *older* than Caddy's own
 requirement would silently downgrade it: drop each pin once the Caddy
-release you are on already satisfies it. As of 2026-12-07 the graph builds
-Caddy v2.11.7 with `golang.org/x/net` v0.62.0 and
-`github.com/go-jose/go-jose/v4` v4.1.6 replaced; `frontend/caddy/go.mod` is
-the record of what is pinned, and `frontend/Dockerfile` says why. To see
+release you are on already satisfies it; since Phase 44 batch 6a (Q51) a
+`replace` at or below the version the graph itself selects fails
+`scripts/tests/test_caddy_build.py`, which holds the graph's shape (Caddy,
+its standard modules, `go.sum` agreeing with `go.mod`) and not a Caddy
+version, so Dependabot can move Caddy. The test cannot tell whether a pin
+that still raises a version is still needed for its CVE: that is read from
+the advisory. As of 2026-12-07 the graph builds
+Caddy v2.11.9 with `golang.org/x/net` v0.62.0 replaced (v2.11.9 asks for
+v0.60.0); go-jose/v4's pin was dropped, since v2.11.9 asks for its v4.1.6
+itself. `frontend/caddy/go.mod` is the record of what is pinned, and
+`frontend/Dockerfile` says why. To see
 what a release asks for before deciding a pin, read its `go.mod`
 (`go mod download -json github.com/caddyserver/caddy/v2@<version>`).
 

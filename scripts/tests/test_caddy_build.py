@@ -49,18 +49,64 @@ def test_nothing_turns_the_checksum_database_or_the_read_only_build_off() -> Non
         assert setting not in stage, f"the caddy stage sets {setting}"
 
 
-def test_the_graph_is_caddy_with_the_ruled_pins() -> None:
+CADDY = "github.com/caddyserver/caddy/v2"
+# Caddy's own command and its standard modules, as xcaddy generated main.go:
+# the ruled plugins are none beyond the standard set.
+MAIN_IMPORTS = {"time/tzdata", f"{CADDY}/cmd", f"{CADDY}/modules/standard"}
+
+
+def _semver(version: str) -> tuple[int, int, int]:
+    match = re.fullmatch(r"v(\d+)\.(\d+)\.(\d+)", version)
+    assert match, f"{version} is not a release version; read it by hand before pinning to it"
+    return (int(match[1]), int(match[2]), int(match[3]))
+
+
+def _required(go_mod: str) -> dict[str, str]:
+    """Every module go.mod requires, at the version the graph selects."""
+    required = dict(re.findall(r"^require (\S+) (\S+)$", go_mod, re.M))
+    for block in re.findall(r"^require \(\n(.*?)^\)", go_mod, re.M | re.S):
+        required.update(re.findall(r"^\t(\S+) (\S+)", block, re.M))
+    return required
+
+
+def test_the_graph_is_caddy_and_its_standard_modules() -> None:
+    """Q51 (batch 5's review): the graph's shape, not a version.
+
+    Caddy is whatever version go.mod requires, so Dependabot can move it;
+    go.sum must hold that version, or the read-only build cannot run.
+    """
     go_mod = (GRAPH / "go.mod").read_text(encoding="utf-8")
-    assert re.search(r"^require github\.com/caddyserver/caddy/v2 v2\.11\.7$", go_mod, re.M)
-    assert re.search(r"^replace golang\.org/x/net => golang\.org/x/net v0\.62\.0$", go_mod, re.M)
-    assert re.search(
-        r"^replace github\.com/go-jose/go-jose/v4 => github\.com/go-jose/go-jose/v4 v4\.1\.6$",
-        go_mod,
-        re.M,
-    )
+    assert re.search(r"^module caddy$", go_mod, re.M), go_mod
+    version = _required(go_mod).get(CADDY)
+    assert version, f"frontend/caddy/go.mod requires no {CADDY}"
+    _semver(version)
     go_sum = (GRAPH / "go.sum").read_text(encoding="utf-8")
-    assert re.search(r"^github\.com/caddyserver/caddy/v2 v2\.11\.7 h1:", go_sum, re.M)
-    assert "caddycmd.Main()" in (GRAPH / "main.go").read_text(encoding="utf-8")
+    for entry in (f"{CADDY} {version} h1:", f"{CADDY} {version}/go.mod h1:"):
+        assert re.search(rf"^{re.escape(entry)}", go_sum, re.M), (
+            f"go.sum has no `{entry}`: go.mod and go.sum disagree on Caddy's version"
+        )
+    main = (GRAPH / "main.go").read_text(encoding="utf-8")
+    imports = set(re.findall(r'^\s*(?:\w+|_)?\s*"([^"]+)"$', main, re.M))
+    assert imports == MAIN_IMPORTS, f"main.go imports {sorted(imports)}"
+    assert "caddycmd.Main()" in main
+
+
+def test_every_replace_raises_a_version_the_graph_would_choose() -> None:
+    """Q51: a replace exists only to lift a module above what Caddy asks for.
+
+    One at or below the graph's own choice is a pin to drop: left in, it would
+    hold the module back once a later Caddy asks for more.
+    """
+    go_mod = (GRAPH / "go.mod").read_text(encoding="utf-8")
+    required = _required(go_mod)
+    replaces = re.findall(r"^replace (\S+) => (\S+) (\S+)$", go_mod, re.M)
+    assert all(old == new for old, new, _ in replaces), f"a replace swaps a module: {replaces}"
+    for module, _, pinned in replaces:
+        chosen = required.get(module)
+        assert chosen, f"{module} is replaced but nothing in the graph requires it"
+        assert _semver(pinned) > _semver(chosen), (
+            f"replace {module} => {pinned} does not raise the graph's own {chosen}: drop it"
+        )
 
 
 def test_dependabot_keeps_the_graph_current() -> None:
