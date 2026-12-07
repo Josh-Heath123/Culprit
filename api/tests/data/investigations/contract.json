@@ -288,7 +288,7 @@
       },
       "verified": {
         "holds": false,
-        "reason": "no fix has been applied and checked: Culprit cannot yet re-run an investigation after a change"
+        "reason": "no change has been verified against this investigation"
       }
     },
     "remediation": "Serve GET /stock on inventory-service, or stop calling it.",
