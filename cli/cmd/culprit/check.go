@@ -121,7 +121,7 @@ there is listed as not checked.`,
 	}
 
 	command.Flags().StringVarP(&manifestPath, "file", "f", "",
-		"path to culprit.yaml (default: search upward from the working directory)")
+		manifestFlagUsage)
 	command.Flags().StringVar(&format, "format", "text",
 		"output format: text, json, sarif or junit")
 	command.Flags().StringVarP(&outputPath, "output", "o", "",

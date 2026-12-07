@@ -258,3 +258,34 @@ func TestAFailingDatabaseProbeNeverPrintsTheDSN(t *testing.T) {
 		}
 	}
 }
+
+// F44-034: `culprit probe` finds culprit.yaml as every other command does,
+// searching upward from the working directory, through the same function.
+// It defaulted -f to ./culprit.yaml, so from a subdirectory it could not
+// find the manifest every other command found.
+func TestProbeFindsTheManifestAsEveryCommandDoes(t *testing.T) {
+	root := filepath.Dir(writeProbeFixture(t))
+	below := filepath.Join(root, "services", "orders")
+	if err := os.MkdirAll(below, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	t.Chdir(below)
+	code, stdout, stderr := exitOf(t, "probe", "component:orders-api", "--env", "staging",
+		"-p", "probe.net.tcp_connect", "--input", "host=127.0.0.1", "--input", "port=9")
+	// Refused, so nothing was checked (3): what matters is that it ran.
+	if code != exitNothingChecked || !strings.Contains(stdout, "REFUSED") {
+		t.Errorf("from a subdirectory: exit %d\nstdout:\n%s\nstderr:\n%s", code, stdout, stderr)
+	}
+
+	// The same flag on every command that reads culprit.yaml.
+	for _, command := range allCommands(fullRoot()) {
+		flag := command.Flags().Lookup("file")
+		if flag == nil {
+			continue
+		}
+		if flag.DefValue != "" || flag.Usage != manifestFlagUsage {
+			t.Errorf("%s -f: default %q, usage %q; every command searches upward (%q)",
+				command.CommandPath(), flag.DefValue, flag.Usage, manifestFlagUsage)
+		}
+	}
+}

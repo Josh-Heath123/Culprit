@@ -132,7 +132,7 @@ envelope then carries (never a report). --format text is for reading.`,
 		},
 	}
 	command.Flags().StringVarP(&manifestPath, "file", "f", "",
-		"path to culprit.yaml (default: search upward from the working directory)")
+		manifestFlagUsage)
 	command.Flags().StringVar(&format, "format", "json",
 		"json (a sealed capture envelope) or text")
 	command.Flags().StringVarP(&outputPath, "output", "o", "",
@@ -252,7 +252,7 @@ Everything the capture was refused is listed.`,
 		},
 	}
 	command.Flags().StringVarP(&manifestPath, "file", "f", "",
-		"path to culprit.yaml (default: search upward from the working directory)")
+		manifestFlagUsage)
 	command.Flags().StringVar(&format, "format", "text", "output format: text, json, sarif or junit")
 	command.Flags().StringVarP(&outputPath, "output", "o", "", "write the report to this file instead of stdout")
 	command.Flags().StringVar(&failOn, "fail-on", "degrades",

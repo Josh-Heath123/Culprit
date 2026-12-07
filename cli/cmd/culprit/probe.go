@@ -138,8 +138,7 @@ method that can send a body.`,
 		},
 	}
 
-	command.Flags().StringVarP(&manifestPath, "file", "f", "culprit.yaml",
-		"path to culprit.yaml")
+	command.Flags().StringVarP(&manifestPath, "file", "f", "", manifestFlagUsage)
 	command.Flags().StringVar(&environment, "env", "",
 		"which environment declared under environments: this reading is about")
 	command.Flags().StringVar(&format, "format", "text", "text|json")

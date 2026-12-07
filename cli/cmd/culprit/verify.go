@@ -279,7 +279,7 @@ uploaded.`,
 		},
 	}
 	command.SilenceUsage = true
-	command.Flags().StringVarP(&manifestPath, "file", "f", "", "path to culprit.yaml (default: search upward from the working directory)")
+	command.Flags().StringVarP(&manifestPath, "file", "f", "", manifestFlagUsage)
 	command.Flags().StringVar(&stateDir, "state-dir", defaultStateDir(), "where culprit diagnose kept the investigation ($CULPRIT_STATE_DIR)")
 	command.Flags().StringVar(&from, "from", "", "the component this binary runs inside — the same as the diagnosis's --from")
 	command.Flags().StringArrayVar(&changes, "change", nil, "what was applied: image:<component>, config:<component>/<key>, commit:<sha> or action:<what was done> (repeatable)")

@@ -85,7 +85,7 @@ stdout carries protocol messages only; warnings go to stderr.`,
 		},
 	}
 	command.SilenceUsage = true
-	command.Flags().StringVarP(&server.manifestPath, "file", "f", "", "path to culprit.yaml (default: search upward from the working directory)")
+	command.Flags().StringVarP(&server.manifestPath, "file", "f", "", manifestFlagUsage)
 	command.Flags().StringVar(&server.from, "from", "", "the component this binary runs inside, if any — the vantage every diagnosis and verification uses")
 	command.Flags().StringVar(&server.stateDir, "state-dir", defaultStateDir(), "where diagnoses are kept for verification ($CULPRIT_STATE_DIR)")
 	command.Flags().StringVar(&server.agentID, "agent-id", "culprit-mcp", "identifies who took these readings")

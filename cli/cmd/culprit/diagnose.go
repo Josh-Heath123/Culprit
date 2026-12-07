@@ -94,7 +94,7 @@ grants allow no capture, the investigation says so.`,
 		},
 	}
 	command.SilenceUsage = true
-	command.Flags().StringVarP(&manifestPath, "file", "f", "", "path to culprit.yaml (default: search upward from the working directory)")
+	command.Flags().StringVarP(&manifestPath, "file", "f", "", manifestFlagUsage)
 	command.Flags().StringVar(&environment, "env", "", "the environment to diagnose, as declared under environments:")
 	command.Flags().StringVar(&from, "from", "", "the component this binary runs inside, if any — where edge, token and config probes can be placed")
 	command.Flags().StringVar(&reference, "reference", "", "an environment where the symptom does not occur, for the counterfactual criterion")

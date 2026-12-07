@@ -1417,6 +1417,15 @@ the record of what is pinned, and `frontend/Dockerfile` says why. To see
 what a release asks for before deciding a pin, read its `go.mod`
 (`go mod download -json github.com/caddyserver/caddy/v2@<version>`).
 
+## Every command finds culprit.yaml by searching upward, probe included
+
+Without `-f`, every command that reads `culprit.yaml` (or `culprit.yml`)
+looks in the working directory, then each parent up to the filesystem root,
+and uses the first it finds. `culprit probe` has done the same since Phase
+44 batch 5 (F44-034). It used to read `./culprit.yaml` only, and failed
+from a subdirectory. In a repository nested inside another, the nearest
+manifest wins, which may not be the one you meant: pass `-f`.
+
 ## Exit 3 means nothing at all was checked, not that something was missed
 
 Every command keeps one convention, stated in its `--help` (Phase 44 batch

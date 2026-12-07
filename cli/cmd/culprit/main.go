@@ -236,7 +236,7 @@ source is a visible gap in the report, never a silent one.`,
 	}
 
 	command.Flags().StringVarP(&manifestPath, "file", "f", "",
-		"path to culprit.yaml (default: search upward from the working directory)")
+		manifestFlagUsage)
 	command.Flags().StringVar(&format, "format", "text", "output format: text or json")
 	command.Flags().StringSliceVar(&only, "component", nil,
 		"extract only these components (repeatable)")
@@ -278,6 +278,10 @@ func captureTime() time.Time {
 	}
 	return time.Now().UTC()
 }
+
+// manifestFlagUsage is -f's usage on every command that reads
+// culprit.yaml, all of which find it through resolveManifestPath.
+const manifestFlagUsage = "path to culprit.yaml (default: search upward from the working directory)"
 
 // resolveManifestPath finds culprit.yaml.
 //
