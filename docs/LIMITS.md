@@ -1417,6 +1417,34 @@ the record of what is pinned, and `frontend/Dockerfile` says why. To see
 what a release asks for before deciding a pin, read its `go.mod`
 (`go mod download -json github.com/caddyserver/caddy/v2@<version>`).
 
+## An MCP answer over 40,000 bytes leaves out whole items
+
+`culprit mcp` bounds each answer at 40,000 bytes of serialized JSON
+(`--max-answer-bytes`; zero or less is refused at start). Over it, items are
+left out from the end of the answer's largest list first, one at a time,
+until it fits; no item shown is cut. A list is one an object holds; a list
+inside an item goes with its item. The answer says `"truncated": true` and,
+under `truncation`, how many of each list were shown and left out. What this
+costs:
+
+- **Which items go is positional, not chosen by meaning.** The last items
+  of the largest list go first, so a long fault tree can lose readings an
+  edge cites, and an answer cut in one call is not cut the same way in a
+  call whose lists differ. A cut answer is for orientation; run the command
+  itself for the whole.
+- **Four tools take no argument that narrows them** (`culprit_system_model`,
+  `culprit_explain_connection`, `culprit_diagnose`, `culprit_verify`). Their
+  notice says so, and the only way to see more is a larger bound. Adding an
+  argument is a question for the architecture session.
+- **An answer whose fields outside every list are themselves over the bound
+  stays over it,** with every list emptied and saying so, rather than
+  cutting a field.
+- The bound counts one copy. Each answer is sent twice (structured, and the
+  same JSON as text), so a message is about twice the bound.
+- The 40,000 comes from the clients' documented limits (Claude Code warns
+  over 10,000 tokens and saves text over 50,000 characters to a file), not
+  from a measurement of Culprit's own answers.
+
 ## A message's links point at main's documents, not this binary's
 
 Where an error or the help sends you to a document, it names the user's

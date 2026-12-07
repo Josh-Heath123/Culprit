@@ -933,10 +933,30 @@ probe anywhere `culprit.yaml` does not declare — a `url`, `base_url`, `host` o
 dialled (from a terminal, `culprit probe` still goes where its inputs say); choose where it
 runs — `--from` and the state directory are the server's, set when it starts;
 or change anything — no tool writes to `culprit.yaml`, an environment or the
-control plane, and Culprit never applies a fix. It speaks stdio only, calls no
-model, and its answers carry no prose. Run it where `culprit diagnose` would
-run: probes see what their vantage sees ([`docs/LIMITS.md`](LIMITS.md),
-"The agent surface").
+control plane, and Culprit never applies a fix. It speaks stdio only and calls no
+model. Run it where `culprit diagnose` would run: probes see what their vantage
+sees ([`docs/LIMITS.md`](LIMITS.md), "The agent surface").
+
+What an answer carries: facts, readings and verdicts in structured fields, and
+fixed sentences written in Culprit's code — the server's refusals, the note on
+an answer that was cut — never a model's text. Each
+answer is sent twice, as the specification asks: as structured content, and as
+the same JSON in a text block for clients that read only text. Two tests hold
+this: `scripts/check_no_llm_imports.py` (`just check-no-llm-imports`) refuses
+a model client imported by any Go file in `cli/`, and every tool call in
+`cli/cmd/culprit/mcp_test.go` (`TestEveryToolAnswersInTheCLIsModel` among them)
+fails unless the text block is exactly the structured answer. Text the
+diagnosed system wrote is kept in the fields the server's instructions name, and
+is the system's, not Culprit's: a reading's values, every reason, statement
+text and error.
+
+Each answer is at most 40,000 bytes of JSON (`culprit mcp --max-answer-bytes`
+sets it). A larger answer keeps whole items only, leaving out items from the end
+of its largest lists first, and says so: `"truncated": true`, and a
+`truncation` object with how many of each list were shown and left out, and how
+to ask for less — `culprit_check` takes fewer `components`, `culprit_probe`
+fewer `probes`; the other tools take no argument that narrows them, and the
+notice says so.
 
 ## Testing
 

@@ -59,7 +59,9 @@ that starts this binary as a tool server. Six tools, every one read-only:
   culprit_diagnose            culprit diagnose: a symptom walked to a rooted fault tree
   culprit_verify              culprit verify: a fix measured again and judged
 
-Each answers with the structured result the command's --format json gives.
+Each answers with the structured result the command's --format json gives,
+at most --max-answer-bytes of JSON: over it, whole items are left out and the
+answer says which, and how to ask for less.
 Grants are the environment's, in culprit.yaml; no argument can add one. The
 vantage (--from) and the state directory are this server's, set here, the
 same as the commands'. Nothing is changed and nothing is uploaded.
@@ -67,6 +69,9 @@ same as the commands'. Nothing is changed and nothing is uploaded.
 stdout carries protocol messages only; warnings go to stderr.`,
 		Args: cobra.NoArgs,
 		RunE: func(command *cobra.Command, _ []string) error {
+			if server.maxAnswerBytes <= 0 {
+				return fmt.Errorf("--max-answer-bytes must be a positive number of bytes, not %d", server.maxAnswerBytes)
+			}
 			resolved, err := resolveManifestPath(server.manifestPath)
 			if err != nil {
 				return err
@@ -92,6 +97,8 @@ stdout carries protocol messages only; warnings go to stderr.`,
 	command.Flags().BoolVar(&server.noPlugins, "no-plugins", false, "extract INTENT with the built-in artefact readers only")
 	command.Flags().DurationVar(&server.pluginTimeout, "plugin-timeout", 90*time.Second, "how long any one extractor plugin may run")
 	command.Flags().DurationVar(&server.timeout, "timeout", 10*time.Second, "per-operation network timeout")
+	command.Flags().IntVar(&server.maxAnswerBytes, "max-answer-bytes", mcp.DefaultMaxAnswerBytes,
+		"the most bytes of JSON one answer may hold; over it, whole items are left out and the answer says which")
 	return command
 }
 
@@ -104,7 +111,9 @@ type mcpServer struct {
 	noPlugins     bool
 	pluginTimeout time.Duration
 	timeout       time.Duration
-	stderr        io.Writer
+	// maxAnswerBytes bounds each answer (mcp.DefaultMaxAnswerBytes).
+	maxAnswerBytes int
+	stderr         io.Writer
 	// through, when set, is what probes reach the network through; nil is
 	// the real network. Only tests set it.
 	through *wire
@@ -163,7 +172,7 @@ func (s *mcpServer) protocol() *mcp.Server {
 	}
 	environment := mcp.Property{Type: mcp.String, Description: "an environment declared under environments: in culprit.yaml; its grants decide what may be probed"}
 	server := &mcp.Server{
-		Name: "culprit", Version: Version, Instructions: mcpInstructions,
+		Name: "culprit", Version: Version, Instructions: mcpInstructions, MaxAnswerBytes: s.maxAnswerBytes,
 		Tools: []mcp.Tool{
 			{
 				Name: "culprit_system_model", Title: "The system model",
@@ -182,6 +191,7 @@ func (s *mcpServer) protocol() *mcp.Server {
 					"unverifiable": {Type: mcp.Boolean, Description: "also report subjects only one source describes"},
 				}},
 				Annotations: readOnly("Check the repository", false),
+				Narrow:      "Name fewer components, and leave unverifiable off",
 				Handler:     s.pinnedTo(s.check),
 			},
 			{
@@ -217,6 +227,7 @@ func (s *mcpServer) protocol() *mcp.Server {
 					Required: []string{"target", "environment", "probes"},
 				},
 				Annotations: runsEnvironment("Probe a subject", true),
+				Narrow:      "Name fewer probes",
 				Handler:     s.pinnedTo(s.probe),
 			},
 			{
