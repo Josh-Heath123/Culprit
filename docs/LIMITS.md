@@ -2726,6 +2726,11 @@ once with different labels cannot both be stored: the second waits for
 the first and is refused with the same 409. A database that already holds
 an investigation recorded both ways does not upgrade: the migration stops,
 says how many and how to list them, and changes no row (`docs/UPGRADING.md`).
+The constraint needs Postgres's `btree_gist` extension, which the migration
+creates. A migration role that may not create it, or a server without
+Postgres's contrib package, makes the migration stop before any change,
+naming the extension, the database and the one statement a superuser or
+the database's owner runs to let it through (Phase 44 batch 4).
 
 ### Accuracy is counted per investigation, from its newest verification
 

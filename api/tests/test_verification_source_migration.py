@@ -19,6 +19,8 @@ import pytest
 import sqlalchemy as sa
 from alembic import command
 from alembic.config import Config
+from alembic.config import main as alembic_main
+from alembic.util import CommandError
 from sqlalchemy.exc import DBAPIError
 from sqlalchemy.ext.asyncio import create_async_engine
 from testcontainers.community.postgres import PostgresContainer
@@ -127,3 +129,68 @@ def test_the_constraint_refuses_a_second_label_and_goes_down_and_up(
         "ver-0000000000000002",
         "ver-0000000000000004",
     ]
+
+
+# Batch 4, decision 8: under a role that cannot create btree_gist, the
+# migration stops before changing anything, naming the extension and what
+# to do; and doing it lets the same role upgrade.
+
+_MIGRATOR = (
+    "CREATE ROLE migrator LOGIN PASSWORD 'migrator' NOSUPERUSER NOCREATEDB NOCREATEROLE",
+    "ALTER TABLE verifications OWNER TO migrator",
+    "ALTER TABLE alembic_version OWNER TO migrator",
+    # What a migration role needs to add the constraint's index; not CREATE
+    # on the database, which is what creating an extension needs.
+    "GRANT USAGE, CREATE ON SCHEMA public TO migrator",
+)
+
+
+def _as_migrator(url: str) -> str:
+    scheme, rest = url.split("://", 1)
+    return f"{scheme}://migrator:migrator@{rest.split('@', 1)[1]}"
+
+
+async def _scalar(url: str, statement: str):
+    engine = create_async_engine(url)
+    try:
+        async with engine.connect() as conn:
+            return (await conn.execute(sa.text(statement))).scalar_one()
+    finally:
+        await engine.dispose()
+
+
+def test_a_role_that_cannot_create_btree_gist_is_told_what_to_do_and_nothing_changes(
+    container: str, alembic_ini: str, monkeypatch: pytest.MonkeyPatch, capsys
+) -> None:
+    command.upgrade(Config(alembic_ini), BEFORE)
+    asyncio.run(_run(container, *_MIGRATOR))
+    may_create = "SELECT has_database_privilege('migrator', current_database(), 'CREATE')"
+    assert not asyncio.run(_scalar(container, may_create))
+    monkeypatch.setenv("DATABASE_URL", _as_migrator(container))
+
+    with pytest.raises(CommandError) as refused:
+        command.upgrade(Config(alembic_ini), AFTER)
+    message = str(refused.value)
+    assert "btree_gist" in message, message
+    assert "CREATE EXTENSION btree_gist;" in message  # what to run
+    assert "database test" in message  # where
+    assert "superuser or the database's owner" in message  # who can
+    assert "Nothing was changed" in message
+    assert asyncio.run(_scalar(container, "SELECT version_num FROM alembic_version")) == BEFORE
+    assert asyncio.run(
+        _scalar(container, "SELECT count(*) FROM pg_extension WHERE extname = 'btree_gist'")
+    ) == 0
+
+    # Through alembic's own command line, as `alembic upgrade head` is run:
+    # the message, and no traceback.
+    capsys.readouterr()
+    with pytest.raises(SystemExit):
+        alembic_main(argv=["-c", alembic_ini, "upgrade", AFTER])
+    printed = capsys.readouterr()
+    assert "CREATE EXTENSION btree_gist;" in printed.err + printed.out
+    assert "Traceback" not in printed.err + printed.out
+
+    # Doing what it says: an owner of the database creates the extension once.
+    asyncio.run(_run(container, "CREATE EXTENSION btree_gist"))
+    command.upgrade(Config(alembic_ini), AFTER)
+    assert asyncio.run(_scalar(container, "SELECT version_num FROM alembic_version")) == AFTER
