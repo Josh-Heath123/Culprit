@@ -650,6 +650,7 @@ PERMISSIONS = {
             "fault-library": READ,
             "test": READ,
             "migration-round-trip": READ,
+            "backup-restore": READ,
             "e2e": READ,
             "narration-parity": READ,
             "screens": READ,

@@ -115,6 +115,11 @@ check-scan-coverage:
 check-migration-round-trip:
     uv run --project api python scripts/check_migration_round_trip.py
 
+# A backup taken and restored as docs/UPGRADING.md says, every table's rows
+# compared (F44-017). Needs Docker; two Postgres containers, removed after.
+check-backup-restore:
+    uv run --project api python scripts/check_backup_restore.py
+
 
 # --- The culprit CLI and the extractors (Phase 28) --------------------
 #

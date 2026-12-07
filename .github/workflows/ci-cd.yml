@@ -639,6 +639,23 @@ jobs:
       - name: Migration round trip
         run: uv run --project api python scripts/check_migration_round_trip.py
 
+  # F44-017 (Phase 44 batch 6a): a backup taken as docs/UPGRADING.md says,
+  # restored into a fresh Postgres as it says, every table's rows compared
+  # with the original's. The production compose file's own postgres service,
+  # given the migration round trip's rows and a row in each hypertable; the
+  # documented blocks run as written (scripts/check_backup_restore.py).
+  backup-restore:
+    needs: typecheck
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          enable-cache: true
+      - name: Back up and restore as docs/UPGRADING.md says
+        run: uv run --project api python scripts/check_backup_restore.py
+
   # Phase 32.1 part 2: the interface, end to end, in a browser, against the
   # stack `just quickstart` builds from this commit — sign in, read a
   # complete and a partial investigation, every surviving route at four
@@ -965,6 +982,7 @@ jobs:
       - fault-library
       - test
       - migration-round-trip
+      - backup-restore
       - e2e
       - narration-parity
       - build
