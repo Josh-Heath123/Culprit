@@ -64,7 +64,7 @@ wrong architectural turn gets caught before it is built on.
 | | |
 |---|---|
 | Plan of record | `docs/FIELD_READINESS_PLAN.md` (Phase 44), from 2026-11-21: the audit and optimisation of the whole application before the first field trial. `docs/DELIVERY_PLAN.md` (40–43), `docs/PERFORMANCE_PLAN.md` (36–39) and `docs/DIAGNOSTIC_PLAN.md` (26–35) are complete; D1–D8, the standing invariants and P1–P8 still bind. |
-| Current phase | **44, batch 5 — the interface** — `not started`. Brief: `docs/FIELD_READINESS_PLAN.md` §6, "Batch 5 — the interface", under §2's rules: step 0 with the open Dependabot pull requests merged in first, the dashboard's screens rendered in CI and judged but not changed, F44-094 and F44-095, one convention for exit codes, help, `probe -f`, where errors send people, bounded MCP answers, `verify` with no readings. Step 0: `main`'s push run 47848080121 on `d88008d`. |
+| Current phase | **44, batch 5 — the interface** — `complete, awaiting review` (PR #89; §5). Every decision done; #81 left out (Q51); 33 findings on the screens (F44-096 to F44-128), none fixed, the dashboard unchanged. Brief: `docs/FIELD_READINESS_PLAN.md` §6, "Batch 5 — the interface", under §2's rules: step 0 with the open Dependabot pull requests merged in first, the dashboard's screens rendered in CI and judged but not changed, F44-094 and F44-095, one convention for exit codes, help, `probe -f`, where errors send people, bounded MCP answers, `verify` with no readings. Step 0: `main`'s push run 47848080121 on `d88008d`. |
 | Previous phase | **44, batch 4 — gates that are gates — merged as `d88008d` (PR #80) and signed off 2026-12-07.** Runs 47825745104 (the merge result) and 47828621932 (the report) green on every job, read from GitHub; Q50 ruled (the migration edit stands, §2 carries the exception); mutations by the architecture session red, two survivors made F44-094 and F44-095. Recorded in `FIELD_READINESS_PLAN.md` §6, "Review of batch 4". |
 | Deploy | **Paused, 2026-11-05 — Joshua's decision.** `culprit-vm` is taken offline: it had served an unpatched, pre-Phase-14 API publicly since August. From Phase 32.2, `deploy` runs only when started by hand. Phase 33 builds against a local control plane; "deploy must be green by Phase 33" (2026-09-12) is superseded (`DIAGNOSTIC_PLAN.md`, Phase 33, "Added 2026-11-05"). |
 | Branch | `phase-44-b5`, to be cut from `origin/main` = `d88008d`. Its first commit is the review, signed: `git apply ../phase-44-b5-review.patch`, then `git commit -F ../phase-44-b5-review.txt` (`docs/FIELD_READINESS_PLAN.md`, `docs/HANDOFF.md`, `CLAUDE.md`). Scratch work goes to `../audit-44/`, never into the repository. Open a draft pull request and mark it ready when the run report is committed; if the run stops on a question, it stays a draft. Run `just lint`, the full typecheck and the self-check before every push, and the local gates one at a time, in the foreground. Do not stage `shared/uv.lock`. Do not run the fault library locally. |
@@ -79,7 +79,9 @@ is never reused.
 
 | # | Question | Raised | Blocks |
 |---|---|---|---|
-| — | None open. Q50 is ruled in `FIELD_READINESS_PLAN.md` §6, "Review of batch 4". The next question is Q51. | | |
+| Q51 | **Dependabot #81 (Caddy 2.11.7 → 2.11.9) was left out.** It turns `scripts/tests/test_caddy_build.py::test_the_graph_is_caddy_with_the_ruled_pins` red: that test pins `caddyserver/caddy/v2 v2.11.7` and its `go.sum` line. Rule the new pins, or keep 2.11.7. If 2.11.9: it asks for go-jose v4.1.6 itself, so that `replace` would be redundant; it asks for x/net v0.60.0, so x/net's stays. | 2026-12-07, batch 5 step 0 | nothing |
+| Q52 | **Four MCP tools cannot narrow an answer cut to the bound** (`culprit_system_model`, `culprit_explain_connection`, `culprit_diagnose`, `culprit_verify`). Their notice says so and names `--max-answer-bytes`. Add an argument (for example a component filter on the system model, or fault-tree depth on diagnose)? Decision 8 says adding one is a question. | 2026-12-07, batch 5 decision 8 | nothing |
+| Q53 | **Invariant subjects and `*` patterns disagree within the code.** The comment on `checkSubject` (`cli/internal/extract/policy.go:192`) says a pattern is refused for invariants; but invariants are validated through it (`policy.go:149`) and nothing before refuses one, so `invariants[].subject: "http:orders-api/*"` is accepted (read from the code; not run). `docs/MANIFEST.md` makes no claim either way. Which is intended? Found writing the reference. | 2026-12-07, batch 5 decision 7 | nothing |
 
 ---
 
@@ -137,7 +139,7 @@ Status values: `not started` · `in progress` · `gates red` · `awaiting decisi
 | 44, batch 2 | Facts that hold | **complete** (PR #73, `760cdfd`) | **Signed off 2026-11-24** (architecture session): runs 45232041694 and 45234466757 (the report) green on every job, read from GitHub; the fault library unchanged; four mutations of its own red. `main`'s push run 45425513632: red on `e2e (none)`'s quickstart, where the same tree passed on the pull request, and every image published anyway (F44-008); batch 3's step 0 attributes it. Q47 and Q48 ruled. Recorded in `FIELD_READINESS_PLAN.md` §6. |
 | 44, batch 3 | Reliable under strain | **complete** (PR #74, `028ace7`) | **Signed off 2026-11-26** (architecture session): run 45774432693 (the merge result) green on every job, read from GitHub; Q49 ruled mid-run; six mutations of its own red. `main`'s push run 45800399101: green on every job, `publish` starting after `gate` (F44-008's proof). Recorded in `FIELD_READINESS_PLAN.md` §6. |
 | 44, batch 4 | Gates that are gates | **complete** (PR #80, `d88008d`) | **Signed off 2026-12-07** (architecture session): runs 47825745104 (the merge result) and 47828621932 (the report) green on every job, read from GitHub; every commit Verified; the run's mutations confirmed and eleven of its own, nine red and two surviving (F44-094, F44-095, to batch 5); Q50 ruled. `main`'s push run 47848080121: green on every job, `publish` after `gate`. Recorded in `FIELD_READINESS_PLAN.md` §6. |
-| 44, batch 5 | The interface | not started | **Brief (2026-12-07):** `docs/FIELD_READINESS_PLAN.md` §6, "Batch 5 — the interface": step 0 with the Dependabot pull requests; the screens; F44-094, -095, -018, -032, -033, -034, -035, -073, -074, -075, -076 and -091. Branch `phase-44-b5` from `origin/main` = `d88008d`; its first commit is the review (`../phase-44-b5-review.patch`, message `../phase-44-b5-review.txt`). Open a draft pull request and mark it ready when the run report is committed. Replace §5 with this run's report. Do not stage `shared/uv.lock`. |
+| 44, batch 5 | The interface | **complete, awaiting review** (PR #89) | Every decision done, each new test red first; step 0's Dependabot merges (#81 left out, Q51); the screens job, started by hand only, its harness fixed twice in the open (F44-096) and its artifact of record run 47875067592; 33 findings on the screens, the dashboard unchanged; run 47875088877 (the merge result) green on every job. Report: §5. |
 
 **Standing task, not a phase — new advisories should be found on `main`, not
 mid-phase.** *(Folded into Phase 32.2, 2026-11-05.)* Three times now — OpenSSL in September, then PyJWT, certifi and
@@ -169,156 +171,253 @@ Claude Code overwrites this section at the end of every `/next`. Earlier
 reports are in `git log -p docs/HANDOFF.md`.
 
 ```
-Phase:        44, batch 4 — gates that are gates (FIELD_READINESS_PLAN.md §6)
-Branch:       phase-44-b4, cut from origin/main = 028ace7. 103c374 the review
-              (../phase-44-b4-review.patch, .txt; git apply --check clean;
-              signed, %G? = G), then one commit per decision. PR #80, a
-              draft until this report is committed.
+Phase:        44, batch 5 — the interface (FIELD_READINESS_PLAN.md §6)
+Branch:       phase-44-b5, cut from origin/main = d88008d. 5b6cbc4 the review
+              (../phase-44-b5-review.patch, .txt; git apply --check clean;
+              signed, %G? = G), then step 0's merges and one commit per
+              decision. PR #89, a draft until this report is committed.
 Run:          2026-12-07, by the owner's instruction (the brief).
-Status:       EVERY DECISION DONE. Step 0, then decisions 2-8 in order, each
-              new test or gate shown red first by the mutation its decision
-              names. The fault library's results.json unchanged (run
-              47825745104: "The committed results are this run's" success in
-              all four shards); not run locally. No new migration; one
-              applied migration edited (decision 8, Q50). Nothing published,
-              released or deployed; the ruleset untouched; shared/uv.lock
-              never staged. Every commit Verified on GitHub.
+Status:       EVERY DECISION DONE; one Dependabot bump left out and raised
+              (Q51). Each new test or gate shown red first by the case its
+              decision names. The dashboard unchanged: the screens were
+              rendered, judged and recorded (33 findings, F44-096 to
+              F44-128). The fault library's results.json unchanged (run
+              47860603935: "The committed results are this run's" success in
+              all four shards); not run locally. No migration. Nothing
+              published, released or deployed; the ruleset untouched;
+              shared/uv.lock never staged. Every commit signed (G).
 
-STEP 0 — main's push run 45800399101 on 028ace7, read by id: success. gate
-  10:31:54-10:31:59; publish (cli) started 10:32:01, publish (api, frontend,
-  mcp_server, worker) 10:32:02, all success; publish / build skipped; deploy
-  skipped. F44-008 holds.
-  F44-082: `go test -cover ./internal/render/`: 51.4% of statements (was
-  0.0%). Closed, as batch 1 said.
+STEP 0
+  Main's push run 47848080121 on d88008d: success; gate ended 15:15:06,
+  every publish started 15:15:09.
+  Dependabot, merged one at a time, signed, with the suites each touches:
+    #78 c4936cd (mcp_server filelock): mcp suite 21 passed.
+    #79 ee9f599 (worker filelock): worker suite 105 passed.
+    #76 6771618 (react-router): npm ci, 22 tests, build and lint.
+    #82 a090702 (github-actions group, 5 updates; supersedes #77):
+        scripts 833 passed, 6 skipped.
+    #83 e3140fd (otel/sdk/log 0.22.0 -> 1.47.0, all otel to 1.47.0):
+        test_caddy_build 4 passed; amd64 and arm64 read-only builds.
+    #84 acee50b (chi 5.4.0): go.sum conflict resolved by go mod tidy on
+        the merged go.mod; tidy left go.mod as merged, and the chi
+        checksums are Dependabot's.
+    #85 3b03f73, #87 4b39a60: subsumed by #83 (merge tree = HEAD).
+    #86 d236718 (cross-spawn); #88 49c1051 (minimatch, shadcn): lock
+        regenerated by npm install from HEAD's; the result is exactly
+        #76 ∪ #86 ∪ #88, version and integrity per package.
+    #81 (caddy 2.11.7 -> 2.11.9) LEFT OUT: it turns
+        test_caddy_build::test_the_graph_is_caddy_with_the_ruled_pins red
+        (it pins v2.11.7 and its go.sum line). Its merge was undone
+        locally, never pushed. Q51.
+  /ci before decision 2: run 47860603935 on 49c1051 (the merge result;
+  origin/main already in the branch): 20 success, 3 skipped (publish,
+  build / publish, deploy); PR #89 26 pass, 3 skipping; the five alert
+  queries empty.
 
-DECISIONS (red logs and mutations in ../audit-44/b4/)
-2 310f32d  F44-024. TestAPassRulesOutEverythingBelowItCitingTheReading:
-           c0 -> c1 -> c2 -> c3, the fault at c0; the bisection's pass at c2
-           must rule out c3 fails, the edge c2 -> c3 and its propagation,
-           each citing only that reading, and c3 is never probed. Red: ISO1
-           (no ruleOutBelow on a pass) and ISO2 (it stops at the component),
-           the audit's two survivors: 3 hypotheses open, citing nothing.
-3 e932dd4  F44-045, three gaps, each first a case the old gate passed:
-           - the allowlist holds cmd/... by its own imports (a main package
-             links everything, and cobra links net): `import _ "net/http"`
-             in cmd/culprit passed the old test, fails the new;
-           - goList fails on a go list error: a package under internal/
-             that does not load made the old test SKIP, the new FAIL;
-           - worker contracts: urllib, http (import-linter cannot name
-             http.client, a subpackage of an external package) and google
-             forbidden in the provider contract; voyageai in "only RAG
-             reaches Voyage" (app.rag must keep it); app.main in "app.main
-             schedules and imports no client" (allow_indirect_imports: it
-             must import the jobs). Planted urllib, http.client,
-             google.genai (app.consumer), voyageai (app.memory), httpx
-             (app.main): 6 kept before, each its contract broken after.
-             test_narrate_boundary: 3 new, red on the old pyproject.
-           lint-imports: 8 kept (was 6). LIMITS and the determinism rule.
-  8139d71  ruff E501 and SIM300 in that worker test, found by just lint.
-4 21ff3e3  F44-065, a test each, the gate's own code with only its tool
-           stubbed: schema drift (5; dumps planted), the migration round trip
-           (7; alembic and the container faked: exit 1 for a failing
-           downgrade or re-upgrade, 2 for no Docker or a stale seed, never
-           0), the agent-image check (9; a docker stub on PATH, each broken
-           promise), the Stop hook (6; run for real on a throwaway git repo,
-           uv a stub; blocks with exit 2, never lints the fixture corpus,
-           lets go after two). Red: the nullability comparison removed (1);
-           _fail defaulting to 0 (2); the refusal check removed (1); the hook
-           exiting 0 on failure (4). conftest gains a `bash` fixture (Git's
-           on Windows, never System32's WSL launcher).
-5 e6a3595  F44-089. check_security_doc holds every claim row (a list item
-           under a numbered section) whatever its verb, and fails a named
-           test skipped or marked to fail where it is defined (t.Skip*,
-           pytest.mark.skip/skipif/xfail, pytest.skip/xfail/importorskip in
-           the body, a skipping pytestmark). Red: 2 new tests on the old
-           checker; then the real document on the new one, 2 rows: §8's
-           "shown only as shapes" (now names 4 tests: capture's shapes and
-           inspect-values, the database constraint, the API never returning
-           a granted value) and "What no pattern can catch", a limit, now a
-           paragraph as §7's is. Two mutations of the new checker red. Real
-           document: 48 claim rows, 87 references, none skipped. LIMITS: a
-           skip decided in a fixture, helper or conftest is not seen.
-6 4296678  F44-007. The import and guard move unchanged into
-           scripts/load_agent_image.sh (testable without a cluster); on
-           failure it prints kind version, the node's ctr -n k8s.io images
-           ls, the archive's index.json and the import's own output (tee'd).
-           Never a retry. Test (3, docker and kind stubs): passes quietly
-           with the image; F44-007's case (import 0, node empty) and the
-           brief's mutation (the import deleted, kept as a test) both fire
-           with all four. Red: the guard without diagnostics, 2. In CI the
-           guard did not fire (the node listed culprit-agent ci); the four
-           against a real cluster are UNTESTED until it does.
-7 b98fc21  F44-093, as ruled. frontend/caddy/ holds go.mod, go.sum, main.go
-           from `xcaddy build v2.11.7` (xcaddy v0.4.7) with the same two
-           replaces, generated once; one edit: the go directive 1.27.1 (my
-           toolchain) -> 1.27.0, as cli/go.mod. The caddy stage runs go build
-           -mod=readonly with xcaddy's flags. Caddy, plugins and pins
-           unchanged. Dependabot: gomod at /frontend/caddy, weekly, grouped.
-           Here: linux/amd64 and arm64 build with GOPROXY=off, go.mod and
-           go.sum unchanged. Mutation (a copy): one go.sum line deleted, the
-           build with the network allowed fails at once, "missing go.sum
-           entry for module providing package github.com/caddyserver/caddy/
-           v2/cmd", nothing fetched. test_caddy_build (4), red 2/4 on the old
-           Dockerfile. CI: build (frontend) ran the read-only build, success,
-           no line naming sum.golang.org. LIMITS rewritten (proxy still
-           needed; it said x/net v0.60.0, the pin is v0.62.0).
-  a0bdbc5  Phase 43's Dependabot test held one ecosystem; amended to the
-           ruling, still exact (the two entries, nothing else). A third
-           (npm) red. Found by the api suite.
-  816d3a1  The self-check reads the committed go.mod as culprit-web's
-           dependencies: +164 subjects (dep:culprit-web/github.com/
-           caddyserver/caddy/v2 ...), true of the image, unverifiable. README
-           and GUIDE: 1,932 facts across 798 subjects, 700 unverifiable (were
-           1,768, 634, 536). For the review: kept, not excluded.
-8 bb75881  The btree_gist check. Run (d8/before.log): a role owning
-           verifications, not superuser, no CREATE on the database
-           (btree_gist 1.7 available, trusted). The upgrade failed and
-           changed nothing, but said Postgres's "permission denied to create
-           extension "btree_gist"" HINT "Must have CREATE privilege on
-           current database" inside a three-deep asyncpg/SQLAlchemy
-           traceback: not what to do, and a stack trace. Made clear, test
-           first: before CREATE EXTENSION the upgrade checks, and stops with
-           a CommandError (alembic prints it without a traceback):
-             This migration needs the Postgres extension btree_gist, and the
-             role migrator may not create an extension in database test.
-             Nothing was changed.
-             Have a superuser or the database's owner run, once, in database
-             test:
-               CREATE EXTENSION btree_gist;
-             then run the migration again (docs/UPGRADING.md).
-           (or "this Postgres server does not have it" without contrib).
-           Test: that role, the message, nothing changed, alembic's CLI with
-           no traceback, then doing what it says lets the same role upgrade.
-           Red on the old migration (the raw error). 3/3 against a real
-           timescaledb-ha. UPGRADING and LIMITS. Q50: this edits an applied
-           migration; no success path changes.
+DECISIONS (red logs and mutations in ../audit-44/b5/)
+2 1a00812, d1672f1, 8cd92f1, f137044, 30c942b  The screens job.
+  - Started by hand only: ci-cd.yml input `screens` and a `screens` job,
+    `if: github.event_name == 'workflow_dispatch' && inputs.screens`;
+    publish and deploy carry `&& !inputs.screens`. Shown from the
+    workflow before any run (test_ci_workflow.py evaluates every
+    condition for every hand-started run): red with no job, then red
+    with the job and publish unguarded ("publish runs on a run started
+    for the screens"). Every screens run: publish, build / publish and
+    deploy skipped.
+  - frontend/screens/screens.spec.ts: every route in src/routes/ at 390,
+    768 and 1440 px; populated, empty, error, loading and overflowing
+    (states made in the browser on /api/, never /api/auth/); the login's
+    error from a wrong password; console errors, horizontal overflow and
+    text below WCAG AA recorded in manifest.json. The incident and
+    incident-postmortem routes are UNTESTED: the e2e stack holds no
+    incident (the incident tables are read-only history).
+  - The first run (47863697466) passed, and its review found it worthless
+    for every state but populated: 186 screenshots, 42 distinct, every
+    synthetic state a byte copy of the populated one (F44-096). go()
+    moves without a page load, so the dashboard's query cache answered
+    every state. The fix is the harness's, not the dashboard's:
+      8cd92f1 adds the check alone; run 47869386939 RED on it, naming 24
+        states that answered none of the page's requests.
+      f137044 each state from a fresh page load and sign-in (5 in all,
+        within the API's 10 a minute). Run 47871404209: 138 distinct
+        pictures; the check named one state, settings-agents--loading,
+        whose picture is drawn (skeletons) — it reused a request an
+        earlier page made, still held.
+      30c942b a state fails only if it answered nothing AND its picture is
+        the populated one at every width; all 24 of the red run met both.
+        The 36 pictures still equal to populated are recorded
+        (samePictureAsPopulated) and are honest: not-found and
+        postmortem-new ask nothing; incidents and agents are empty already.
+    The artifact of record: `screens` of run 47875067592 on 30c942b
+    (success; publish, build / publish and deploy skipped): 187 files, 138
+    distinct pictures, 36 equal to populated (all honest), overflow as
+    below, nothing below AA by the in-page computation. The drawn states
+    were judged on run 47871404209's artifact, the same capture (the same
+    138 distinct, the same 36, the same overflow figures); the populated
+    pictures on run 47863697466's, which were drawn.
+3 5f2000a  F44-094, F44-095. Red: the voyageai plant in app.narrate kept
+  all eight contracts; a net/rpc plant passed the old commands test.
+  Both now fail (../audit-44/b5/d3/).
+4 3fddf58  Exit codes: 0 clean, 1 a result to stop on, 2 could not run, 3
+  nothing checked. One table (exitcodes.go) states every command's codes
+  in its help, held by a test over every runnable command. Red: d4-red.log.
+5 bfd50b5  Help (F44-032, -033, -073). Red: d5-red.log (four commands
+  unnamed and DIAGNOSTIC_PLAN.md in the root help; `version` unknown;
+  three backticked usages; no examples; no http: target). Mutation:
+  restoring diagnose --state-dir's backtick turns the flag test red.
+6 f9b7adf  probe -f (F44-034): its default was "culprit.yaml", which
+  resolveManifestPath takes as explicit, so it never searched upward. Test
+  first: from a subdirectory, exit 2 "cannot find the file"; now every -f
+  is one constant. d6-red.log.
+7 83a257b  Where errors send people (F44-074). docs/MANIFEST.md, every
+  field of the shared schema (64), held by test_manifest_reference.py (red
+  with no file). internal/docs: the user's documents by GitHub URL, each
+  held to exist. Eleven messages named a plan, a section, a phase or a
+  repository path; all gone (and the API's twin of one, and the
+  installer's last line). The literals test covers cmd/culprit AND
+  internal/ (the brief names cmd/culprit; internal/ builds the messages
+  the same user reads). Mutation: a plan name and a finding number added
+  to version's help: red. LIMITS says the links are main's.
+8 6b0d1d6  MCP (F44-075, -076). Both copies stay; each answer at most
+  40,000 bytes of JSON (--max-answer-bytes; <= 0 refused). Over it,
+  whole items from the end of the largest list first; "truncated": true;
+  shown, left_out, why, and how to narrow (check: fewer components, no
+  unverifiable; probe: fewer probes; the other four say they cannot be
+  narrowed: Q52). Tests at the bound and one item past it. One bug found
+  on the way (all lists emptied -> the stale uncut answer returned), its
+  test shown red on it. One test first passed vacuously on cobra's own
+  "unknown flag" text, and was tightened. GUIDE now says what answers
+  carry and names the tests that hold it: check_no_llm_imports.py over
+  every Go file in cli/, and every MCP call in mcp_test.go (text block
+  == structured answer).
+9 61251e6  verify with no readings (F44-091): "nothing to measure again:
+  investigation <id> recorded no readings ... run culprit diagnose again
+  where its probes can reach the system ... --from". Exit 2. Test first
+  (d9-red.log), on a real walk that records none (`diagnose api`).
 
-LOCAL GATES (Windows, one at a time, foreground) on a0bdbc5's tree: just
-  lint; typecheck (5 x 0 errors); lint-imports (8 kept);
-  check-no-llm-imports; check-invariants; check-schema-drift;
-  check-scan-coverage (347 files); check-migration-round-trip (clean);
-  cli-test (19 packages ok); cli-lint; self-check (no divergences, 1,932
-  facts, 798 subjects) and check_readme --self-check true on the
-  --unverifiable run; api, scripts and shared 2179 passed 6 skipped before
-  a0bdbc5's fix, then test_ci_workflow and test_caddy_build 74 passed;
-  worker 105; mcp_server 21. Not run, as nothing they cover changed:
-  extractors, the frontend's tests. The fault library was not run locally.
+EXIT CODES TODAY (from the code)
+  command                  0                      1                     2      3
+  intent                   ran                    —                     error  —
+  env capture              ran                    —                     error  0 facts captured
+  check                    clean                  findings >= --fail-on error  0 facts extracted
+  diff                     clean                  findings              error  both captures 0 facts
+  probe                    no fail                >= 1 fail             error  no pass or fail reading
+  diagnose                 complete               partial               error  —
+  verify                   verified               other verdict         error, no readings  —
+  agent verify             intact                 broken                unreadable  empty log
+  agent, init, pair, mcp, version, help, completion: 0 ran, 2 error.
+  cobra's usage errors: 2. No command fell outside the convention.
+
+THE SCREENS: FINDINGS (none fixed; the dashboard unchanged)
+  Judged against §4.7 by two review passes (populated; then every drawn
+  state), each finding with the screenshot that shows it. Spot-checked by
+  hand: F44-097, -098 (Verifications.tsx:159), -099 (its source), -116
+  (manifest), -117. The rest are the reviews' labels, not re-verified one
+  by one.
+  F44-096 S2 VERIFIED  the screens harness drew no synthetic state (first
+          run); fixed in the harness this batch (above).
+  F44-097 S3 VERIFIED  postmortem: the embedding library's raw exception
+          ("...pass it to the client (api_key=...)") shown, with a Retry
+          that cannot succeed; the list's "embedding failed" gives no
+          reason. postmortem--populated--*, postmortems--populated--*.
+  F44-098 S3 VERIFIED  literal backticks in the investigation's
+          Verification panel. investigation-*--populated--* (9).
+  F44-099 S3 VERIFIED  "Culprit cannot yet re-run an investigation"
+          beside a panel saying culprit verify does. The sentence is in
+          the e2e seeds only (api/tests/data/investigations/, stale; no
+          current code writes it): stale fixtures, not today's walk.
+          investigation-partial/boundary--populated--*.
+  F44-100 S3 VERIFIED  the root headline breaks mid-token at 390/768
+          ("order-service-" / ">inventory-service").
+  F44-101 S3 VERIFIED  the partial statement is colon-chained clauses.
+  F44-102 S4 VERIFIED  copy names "Settings → Agents"; the nav has no
+          Settings.
+  F44-103 S4 VERIFIED/RISK  lime in the logo (I2); display-size mono; a
+          violet "complete" badge.
+  F44-104 S4 VERIFIED  the fault tree comes last, >1,000 px down at
+          390/768; the symptom twice.
+  F44-105 S4 VERIFIED  narration's inline evidence chips break reading.
+  F44-106 S4 VERIFIED  "Reported by simulated."; the postmortem excerpt
+          is its template headings.
+  F44-107 S3 VERIFIED  services: ingest keys unheaded; classification
+          twice; wrapping differs per card at 390.
+  F44-108 S4 RISK      placeholders close to entered values.
+  F44-109 S4 RISK      disabled primary buttons give no reason, dim labels.
+  F44-110 S4 VERIFIED  create forms and badges built differently by page.
+  F44-111 S4 VERIFIED  incidents: an empty detail pane; a doubled border.
+  F44-112 S4 VERIFIED  the 404 page drops the navigation.
+  F44-113 S4 VERIFIED  the login card moves when its error appears; the
+          error is lower-case.
+  F44-114 S4 RISK      small muted text that looks below AA (the in-page
+          computation found none).
+  F44-115 S4 RISK      mono metadata lower-case, not letter-spaced (I3).
+  F44-116 S2 VERIFIED  investigation pages, overflowing: unbroken text
+          escapes its panels over the sidebar; 719/527/375 px overflow at
+          390/768/1440. investigation-*--overflowing--* (9).
+  F44-117 S2 VERIFIED  incidents says "0 incidents ... there are none"
+          while loading and beside "Couldn't load incidents."
+  F44-118 S2 VERIFIED  investigations, error: "No agent is paired" when
+          /api/agents failed. investigations--error--*.
+  F44-119 S2 VERIFIED  a missing postmortem is "Couldn't load" with Try
+          again and no way back. postmortem--empty--*.
+  F44-120 S3 VERIFIED  every error state prints "Internal Server Error"
+          and offers only Try again (7 routes x 3).
+  F44-121 S2 VERIFIED  postmortems, services, investigations push 390/768
+          off-screen (651, 526, 285, 160, 147 px).
+  F44-122 S3 VERIFIED  long lists unbounded: services 102,539 px tall at
+          390; postmortems no count (RISK: more than 20 dropped silently).
+  F44-123 S3 VERIFIED/RISK  services and users say nothing when empty;
+          services reports one of three failed calls.
+  F44-124 S3 VERIFIED  a missing investigation looks like an error.
+  F44-125 S4 RISK      narration items joined with no separator.
+  F44-126 S4 VERIFIED  the empty-state graticule crosses its text.
+  F44-127 S4 VERIFIED  postmortems' empty copy sends a user to Incidents.
+  F44-128 S4 VERIFIED  "invalid username or password", the API's wording.
+  What holds: plum, cream, violet for fills and selection, lime only on
+  the root and culprit marks; Inter and JetBrains Mono; skeletons on every
+  loading route but incidents; a contained error card on every data route,
+  never a stack trace or JSON; no text below AA by the in-page computation;
+  no script exception in any console. UNTESTED: motion, hover and focus
+  (stills); the incident routes (no incident); contrast beyond the
+  computation (opacity not folded in).
+
+RISKS
+  - scripts/render_captures.py (run by hand) accepts exits 0 and 1 only; a
+    capture whose command now exits 3 would stop it.
+  - A third-party import into cmd/ that links net is not held (decision 3
+    holds the standard library only; cobra links net).
+  - MCP cuts are positional, not by meaning (LIMITS); the bound counts one
+    of the two copies.
+  - LIMITS' Q28-era line that unknown fields in a section are ignored was
+    wrong against the code (typed.go refuses them); marked superseded.
+  - The screens' "never drawn" rule changed once after a run (30c942b): it
+    is a rule of this batch, not an inherited gate, and the narrowed rule
+    still fails the red run's 24.
+
+LOCAL GATES before each push, one at a time, foreground: just lint 0;
+  typecheck 5 x 0 errors; self-check (just self-check) "No divergences.
+  1932 fact(s) compared across 798 subject(s)"; lint-imports 8 kept;
+  cli-lint 0; cmd/culprit and internal/... go test ok; scripts tests for
+  the workflow, the reference and the installer; api manifest tests 137
+  passed. The fault library was not run locally.
 
 CI (/ci)
-  commit   a0bdbc503e129754b5c8c35ab81c80d801265d7e
-  run      47825745104  https://github.com/Josh-Heath123/Culprit/actions/runs/47825745104
-  conclusion success: lint, typecheck, cli, test, migration-round-trip,
-  self-check, kind-capture, e2e (none), e2e (stub), fault-library 1-4,
-  build x5, narration-parity, gate; publish, build / publish and deploy
-  skipped, as on every pull request.
-  PR #80 checks: every one pass or skipping (CodeQL, Analyze go, python,
-  javascript-typescript and actions, Culprit, and the run's jobs).
-  Alerts: none (code scanning by pr=80, refs/pull/80/merge and /head, and on
-  the repository; secret scanning: none).
-  Tested: the merge result. origin/main is 028ace7, already in the branch,
-  so the branch's tree is the merge result's.
-  RISK: code scanning now sees a second Go module (frontend/caddy); its
-  Analyze (go) passed with no alert.
+  commit   30c942b4603a0202bb8b2085a8b31026c4605fb4
+  run      47875088877  https://github.com/Josh-Heath123/Culprit/actions/runs/47875088877
+  conclusion success: 20 jobs success (lint, typecheck, cli, test,
+  migration-round-trip, self-check, kind-capture, e2e (none), e2e (stub),
+  fault-library 1-4, build x5, narration-parity, gate); screens, publish,
+  build / publish and deploy skipped, as on every pull request. The
+  fault library's "The committed results are this run's": success in all
+  four shards.
+  PR #89 checks: 26 pass, 4 skipping (screens, publish, build / publish,
+  deploy).
+  Alerts: none (code scanning by pr=89, refs/pull/89/merge and /head, and
+  on the repository; secret scanning: none).
+  Tested: the merge result. origin/main is d88008d, already in the
+  branch, so the branch's tree is the merge result's.
+  The report's own commit is run again by /ci before the PR is marked
+  ready.
 ```
 
 ## §6. Escalate to the architecture session when
