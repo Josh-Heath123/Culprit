@@ -693,6 +693,27 @@ e2e *ARGS:
     export CULPRIT_E2E_USERNAME CULPRIT_E2E_PASSWORD CULPRIT_E2E_PROJECT_TOKEN
     cd frontend && npx playwright test {{ARGS}}
 
+# The dashboard's screens for the review (Phase 44 batch 5, decision 2):
+# every route at 390, 768 and 1440 px, populated, empty, error, loading and
+# overflowing, with a manifest of what each screenshot shows
+# (frontend/screens/screens.spec.ts). Against a running quickstart, signed
+# in as its generated admin, as `just e2e` is. CI runs it only when started
+# by hand (ci-cd.yml's `screens`). Writes $CULPRIT_SCREENS_DIR, default
+# frontend/screens/.out.
+screens:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    port=${QUICKSTART_HTTP_PORT:-80}
+    base="http://localhost"
+    [ "$port" = "80" ] || base="http://localhost:$port"
+    read_env() { grep -E "^$1=" infra/.env.prod | cut -d= -f2- | sed 's/\$\$/$/g'; }
+    export CULPRIT_E2E_BASE_URL="$base"
+    CULPRIT_E2E_USERNAME=$(read_env QUICKSTART_ADMIN_USERNAME)
+    CULPRIT_E2E_PASSWORD=$(read_env QUICKSTART_ADMIN_PASSWORD)
+    CULPRIT_E2E_PROJECT_TOKEN=$(read_env CULPRIT_PROJECT_TOKEN)
+    export CULPRIT_E2E_USERNAME CULPRIT_E2E_PASSWORD CULPRIT_E2E_PROJECT_TOKEN
+    cd frontend && npx playwright test -c playwright.screens.config.ts
+
 # Fail if a redesigned page styles itself with anything but the design
 # tokens (Phase 32.1): no raw colour, palette colour or arbitrary value.
 check-frontend-tokens:

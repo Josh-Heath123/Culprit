@@ -972,3 +972,55 @@ func TestOnlyAToolThatRunsNothingIsOfferedAsReadOnly(t *testing.T) {
 		}
 	}
 }
+
+// F44-075: `culprit mcp --max-answer-bytes` bounds every answer, 40,000
+// bytes unless set; over it, whole items only, and the notice says how this
+// tool's request can be narrowed, or that it cannot.
+func TestMCPBoundsEveryAnswer(t *testing.T) {
+	flag := newMCPCommand().Flags().Lookup("max-answer-bytes")
+	if flag == nil || flag.DefValue != "40000" {
+		t.Fatalf("culprit mcp --max-answer-bytes: %v", flag)
+	}
+
+	loop, _ := newLoop(t)
+	// 1,500 bytes: under the whole system model (about 2,400), over it with
+	// every list emptied (about 950).
+	client := mcpCommandSession(t, "-f", loop.manifest, "--no-plugins", "--max-answer-bytes", "1500")
+	result := client.call("culprit_system_model", map[string]any{})
+	if len(result.Structured) > 1500 {
+		t.Errorf("the answer is %d bytes, over the bound of 1500: %s", len(result.Structured), result.Structured)
+	}
+	answer := structured[map[string]any](t, result)
+	if answer["truncated"] != true {
+		t.Fatalf("the system model is not cut to 1500 bytes: %s", result.Structured)
+	}
+	truncation := answer["truncation"].(map[string]any)
+	if narrow := truncation["narrow"].(string); !strings.Contains(narrow, "no argument") {
+		t.Errorf("culprit_system_model takes no argument, and its notice does not say so: %q", narrow)
+	}
+
+	// The tools that take an argument which asks for less name it.
+	for _, tool := range (&mcpServer{}).protocol().Tools {
+		names := false
+		for argument := range tool.Input.Properties {
+			names = names || strings.Contains(tool.Narrow, argument)
+		}
+		if tool.Narrow != "" && !names {
+			t.Errorf("%s: its way to narrow names none of its arguments: %q", tool.Name, tool.Narrow)
+		}
+	}
+}
+
+func TestMCPRefusesANonPositiveBound(t *testing.T) {
+	loop, _ := newLoop(t)
+	for _, bound := range []string{"0", "-1"} {
+		command := newRootCommand()
+		command.SetIn(strings.NewReader(""))
+		command.SetOut(io.Discard)
+		command.SetErr(io.Discard)
+		command.SetArgs([]string{"mcp", "-f", loop.manifest, "--max-answer-bytes", bound})
+		if err := command.Execute(); err == nil || !strings.Contains(err.Error(), "--max-answer-bytes must be a positive number of bytes") {
+			t.Errorf("--max-answer-bytes %s: %v", bound, err)
+		}
+	}
+}

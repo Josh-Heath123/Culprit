@@ -133,7 +133,7 @@ func (f Fact) Validate() error {
 		return fmt.Errorf(
 			"a fact about config key %q may not carry a literal %T value without a "+
 				"grant_ref naming the per-key grant that permitted it — put the "+
-				"classification in value_shape instead (docs/DIAGNOSTIC_PLAN.md §2.2). "+
+				"classification in value_shape instead. "+
 				"Only a bool is allowed ungranted, for assertions about a key rather "+
 				"than its value.", f.Subject, f.Value)
 	}

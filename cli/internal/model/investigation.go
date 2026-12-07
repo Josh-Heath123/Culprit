@@ -238,7 +238,7 @@ func (e FaultEdge) Validate() error {
 	if len(e.EstablishedBy) == 0 {
 		return fmt.Errorf(
 			"a fault edge %s -[%s]-> %s cites no reading. An edge with no reading "+
-				"behind it is a narrative, not a diagnosis (§2.8)",
+				"behind it is a narrative, not a diagnosis",
 			e.FromSubject, e.Relation, e.ToSubject)
 	}
 	for _, id := range e.EstablishedBy {

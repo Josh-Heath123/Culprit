@@ -14,7 +14,9 @@
 // reaches it by starting the binary, and nothing reaches it any other way.
 //
 // It calls no model. A response is the tool's structured result, and its
-// text content is that same result encoded as JSON — never prose.
+// text content is that same result encoded as JSON — never prose. An
+// answer over the server's bound loses whole items, and says so in fixed
+// fields and sentences written in this package (bound.go).
 package mcp
 
 import (
@@ -69,7 +71,10 @@ type Tool struct {
 	Input       Schema
 	Output      map[string]any
 	Annotations Annotations
-	Handler     func(ctx context.Context, arguments map[string]any) Result
+	// Narrow is how a caller asks this tool for less, said in an answer cut
+	// to the bound; empty when no argument narrows it.
+	Narrow  string
+	Handler func(ctx context.Context, arguments map[string]any) Result
 }
 
 // Server offers tools over one pair of streams.
@@ -78,7 +83,16 @@ type Server struct {
 	Version      string
 	Instructions string
 	Tools        []Tool
+	// MaxAnswerBytes bounds each answer's serialized JSON; zero is
+	// DefaultMaxAnswerBytes.
+	MaxAnswerBytes int
 }
+
+// DefaultMaxAnswerBytes is the bound on one answer (Phase 44 batch 5,
+// F44-075), set from what the clients document, not from a measurement of
+// ours: Claude Code warns over 10,000 tokens and saves text over 50,000
+// characters to a file instead.
+const DefaultMaxAnswerBytes = 40_000
 
 type request struct {
 	JSONRPC string          `json:"jsonrpc"`
@@ -256,21 +270,30 @@ func (s *Server) call(ctx context.Context, params json.RawMessage) (map[string]a
 		return nil, fmt.Errorf("%s: %w", tool.Name, err)
 	}
 	result := tool.Handler(ctx, asked.Arguments)
-	return Encode(result)
+	bound := s.MaxAnswerBytes
+	if bound <= 0 {
+		bound = DefaultMaxAnswerBytes
+	}
+	return Encode(result, bound, tool.Narrow)
 }
 
 // Encode is a result as tools/call returns it: the structured answer, and
-// the same answer as JSON text for a client that reads content only.
-func Encode(result Result) (map[string]any, error) {
-	var text bytes.Buffer
-	encoder := json.NewEncoder(&text)
-	encoder.SetEscapeHTML(false)
-	if err := encoder.Encode(result.Structured); err != nil {
+// the same answer as JSON text for a client that reads content only (the
+// specification asks for both, and some clients pass only the text on).
+// An answer over maxBytes is cut to it, whole items at a time (bound.go).
+func Encode(result Result, maxBytes int, narrow string) (map[string]any, error) {
+	raw, err := encodeJSON(result.Structured)
+	if err != nil {
 		return nil, fmt.Errorf("encoding the result: %w", err)
 	}
+	if maxBytes > 0 && len(raw) > maxBytes {
+		if raw, err = bounded(raw, maxBytes, narrow); err != nil {
+			return nil, err
+		}
+	}
 	return map[string]any{
-		"content":           []map[string]any{{"type": "text", "text": strings.TrimSuffix(text.String(), "\n")}},
-		"structuredContent": json.RawMessage(bytes.TrimSpace(text.Bytes())),
+		"content":           []map[string]any{{"type": "text", "text": string(raw)}},
+		"structuredContent": json.RawMessage(raw),
 		"isError":           result.IsError,
 	}, nil
 }

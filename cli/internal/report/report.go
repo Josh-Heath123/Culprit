@@ -325,7 +325,7 @@ func renderUnverifiableText(writer io.Writer, input Input) {
 	fmt.Fprintln(writer,
 		"  Subjects only one source describes, so nothing could ever contradict them.")
 	fmt.Fprintln(writer,
-		"  Not defects — places where a mistake would go uncaught (§0.1).")
+		"  Not defects — places where a mistake would go uncaught.")
 	fmt.Fprintln(writer)
 	for _, entry := range input.Result.Unverifiable {
 		location := entry.Artefact

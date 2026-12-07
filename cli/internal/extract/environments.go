@@ -233,7 +233,7 @@ func (m *Manifest) validateEnvironments() error {
 			return fmt.Errorf("%s: an environment name may not be blank or contain spaces or slashes", where)
 		}
 		if name == model.BuildEnvironment {
-			return fmt.Errorf("%s: the name %q is reserved for the build's own facts (Phase 38 part 1); "+
+			return fmt.Errorf("%s: the name %q is reserved for the build's own facts; "+
 				"name this environment something else", where, model.BuildEnvironment)
 		}
 

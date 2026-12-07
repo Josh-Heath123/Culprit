@@ -348,3 +348,39 @@ func TestVerifyRefusesWhatItCannotUse(t *testing.T) {
 		})
 	}
 }
+
+// F44-091: an investigation that recorded no readings has nothing to
+// measure again. verify says so, and why, and what to do, and exits 2 (it
+// could not run): not "the verification does not validate: ... re-runs
+// nothing".
+func TestVerifyWithNoReadingsSaysWhatToDo(t *testing.T) {
+	loop, _ := newLoop(t)
+	// api has no connection of its own to walk, so its diagnosis is partial
+	// and holds no reading.
+	stdout, _ := run(t, "diagnose", "api", "-f", loop.manifest, "--env", "local", "--from", "web",
+		"--no-plugins", "--format", "json", "--state-dir", loop.state)
+	var inv model.Investigation
+	if err := json.Unmarshal([]byte(stdout), &inv); err != nil || inv.ID == "" {
+		t.Fatalf("diagnose printed no investigation: %v\n%s", err, stdout)
+	}
+	if len(inv.Readings) != 0 {
+		t.Fatalf("the investigation holds %d readings; the test proves nothing", len(inv.Readings))
+	}
+	code, _, stderr := exitOf(t, "verify", inv.ID, "-f", loop.manifest, "--no-plugins", "--state-dir", loop.state,
+		"--from", "web", "--change", "commit:9f2c4e1")
+	if code != exitError {
+		t.Errorf("exit %d, want %d (could not run)", code, exitError)
+	}
+	for _, want := range []string{
+		"nothing to measure again",
+		inv.ID + " recorded no readings",
+		"run culprit diagnose again where its probes can reach the system",
+	} {
+		if !strings.Contains(stderr, want) {
+			t.Errorf("verify does not say %q:\n%s", want, stderr)
+		}
+	}
+	if strings.Contains(stderr, "does not validate") || strings.Contains(stderr, "re-runs nothing") {
+		t.Errorf("verify still speaks of its own validation:\n%s", stderr)
+	}
+}

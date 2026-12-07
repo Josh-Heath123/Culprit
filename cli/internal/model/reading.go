@@ -130,9 +130,9 @@ type ProbeManifest struct {
 func (m ProbeManifest) Validate() error {
 	if m.Effect == EffectMutate {
 		return fmt.Errorf(
-			"probe %q declares effect: mutate. No probe in this plan may "+
+			"probe %q declares effect: mutate. No probe may "+
 				"mutate the system under test, and no *.write capability exists "+
-				"to permit it (§2.6, §2.7)", m.ID)
+				"to permit it", m.ID)
 	}
 	switch m.Effect {
 	case EffectInspect, EffectObserve, EffectInterrogate:

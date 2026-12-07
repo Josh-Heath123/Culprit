@@ -1417,6 +1417,112 @@ the record of what is pinned, and `frontend/Dockerfile` says why. To see
 what a release asks for before deciding a pin, read its `go.mod`
 (`go mod download -json github.com/caddyserver/caddy/v2@<version>`).
 
+## An investigation with no readings cannot be verified
+
+`culprit verify` measures again what the investigation measured. When the
+walk placed no probe (a partial diagnosis that stopped before its first
+reading, for example a symptom on a component with nothing to walk from
+where the binary ran), there is nothing to measure again. Since Phase 44
+batch 5 (F44-091) verify says that, says the investigation recorded no
+readings, and says to run `culprit diagnose` again where its probes can
+reach the system (`--from` naming the component it runs inside) and verify
+that investigation. It exits 2, as before: it could not run. It no longer
+reports this as its own verification failing to validate. No verdict is
+given, `inconclusive` included: a verdict would be a judgement on
+measurements that do not exist.
+
+## An MCP answer over 40,000 bytes leaves out whole items
+
+`culprit mcp` bounds each answer at 40,000 bytes of serialized JSON
+(`--max-answer-bytes`; zero or less is refused at start). Over it, items are
+left out from the end of the answer's largest list first, one at a time,
+until it fits; no item shown is cut. A list is one an object holds; a list
+inside an item goes with its item. The answer says `"truncated": true` and,
+under `truncation`, how many of each list were shown and left out. What this
+costs:
+
+- **Which items go is positional, not chosen by meaning.** The last items
+  of the largest list go first, so a long fault tree can lose readings an
+  edge cites, and an answer cut in one call is not cut the same way in a
+  call whose lists differ. A cut answer is for orientation; run the command
+  itself for the whole.
+- **Four tools take no argument that narrows them** (`culprit_system_model`,
+  `culprit_explain_connection`, `culprit_diagnose`, `culprit_verify`). Their
+  notice says so, and the only way to see more is a larger bound. Adding an
+  argument is a question for the architecture session.
+- **An answer whose fields outside every list are themselves over the bound
+  stays over it,** with every list emptied and saying so, rather than
+  cutting a field.
+- The bound counts one copy. Each answer is sent twice (structured, and the
+  same JSON as text), so a message is about twice the bound.
+- The 40,000 comes from the clients' documented limits (Claude Code warns
+  over 10,000 tokens and saves text over 50,000 characters to a file), not
+  from a measurement of Culprit's own answers.
+
+## A message's links point at main's documents, not this binary's
+
+Where an error or the help sends you to a document, it names the user's
+documents (the culprit.yaml reference `docs/MANIFEST.md`, GUIDE, INSTALL,
+LIMITS, PERMISSIONS, PROBES and the extractor protocol) by their URL on
+GitHub, `https://github.com/Josh-Heath123/Culprit/blob/main/docs/…`, never
+a path inside a repository you may not have. The links point at `main`, so
+a binary older than `main` may send you to text that describes a newer
+version: read the document at the tag of your release
+(`…/blob/v<version>/docs/…`) when the two disagree. Since Phase 44 batch 5
+no message names a plan document, a phase, a ruling or a plan's section;
+a test over every string literal in the binary holds that.
+
+## Every command finds culprit.yaml by searching upward, probe included
+
+Without `-f`, every command that reads `culprit.yaml` (or `culprit.yml`)
+looks in the working directory, then each parent up to the filesystem root,
+and uses the first it finds. `culprit probe` has done the same since Phase
+44 batch 5 (F44-034). It used to read `./culprit.yaml` only, and failed
+from a subdirectory. In a repository nested inside another, the nearest
+manifest wins, which may not be the one you meant: pass `-f`.
+
+## Exit 3 means nothing at all was checked, not that something was missed
+
+Every command keeps one convention, stated in its `--help` (Phase 44 batch
+5): `0` clean, `1` a result to stop on, `2` could not run, `3` ran but
+nothing was checked. `3` is narrow:
+- `check`: no fact at all was extracted;
+- `diff`: neither capture holds a fact;
+- `env capture`: the capture is empty;
+- `probe`: no reading passed or failed;
+- `agent verify`: the log has no entries.
+
+A run that checked some things and not others exits by what it did check.
+A `check` that compared the API but could not read the frontend is `0`
+when the API agrees with itself. The "Not checked" list is where the rest
+is: if your CI must judge a gap, fail on that list too. `diagnose` and
+`verify` keep their own meanings within the convention. A walk that could
+not finish is a partial diagnosis (`1`), however few readings it took. A
+verification with no reading to re-measure could not run (`2`).
+
+## The dashboard's screens are rendered by hand, and some states are made in the browser
+
+`ci-cd.yml`'s `screens` job (Phase 44 batch 5) renders every route in
+`frontend/src/routes/` at 390, 768 and 1440 px wide, and uploads the
+screenshots with a `manifest.json` as the `screens` artifact. It runs only
+on a run started by hand with `screens` ticked. `gate` does not need it, so
+it holds no pull request, and such a run never publishes or deploys, even
+on `main` with `deploy` ticked: tick one or the other.
+
+Only the populated state is the stack's own data. The empty, error, loading
+and overflowing states are made in the browser, by answering the page's own
+requests to `/api/`:
+- **empty:** lists emptied, or 404 for a record's page;
+- **error:** 500;
+- **loading:** never answered;
+- **overflowing:** lists repeated twelve times, and display text lengthened.
+
+So a screenshot shows how the dashboard draws such an answer, not that the
+API can produce it. The e2e stack holds no incident, so an incident's own
+pages are not rendered. The manifest's contrast figures take the nearest
+opaque background and leave out opacity, images and gradients, so they are
+a lead to look at, not a WCAG verdict.
+
 ## SARIF annotations on Culprit's own pull requests
 
 `culprit check --format sarif` writes a valid file, and the `self-check` CI
@@ -1612,8 +1718,13 @@ test — may link none of them, so the packages that *compute findings*
 still cannot open a socket. Since Phase 44 batch 4 (F44-045) the packages
 under `cmd/` are held too, by their own imports only: a main package links
 everything below it, and cobra alone links `net`, so what a command may not
-do is import `net`, `net/http` or `crypto/tls` itself. And an error from
-`go list` now fails the test instead of skipping it. `internal/probe` is the one package permitted
+do is import a standard-library package that is, or links, `net`,
+`net/http` or `crypto/tls` (since batch 5, F44-095, by what it links: so
+`net/rpc` and `net/smtp` fail too). A third-party package a command
+imports is not held by this: cobra links `net` by design, and a new
+third-party import into `cmd/` is a dependency change, raised before it is
+added. And an error from `go list` now fails the test instead of skipping
+it. `internal/probe` is the one package permitted
 a client, its
 client has no method that can send a body or use a verb other than `GET`
 and `OPTIONS`, and none of it runs without a grant. But the honest
@@ -3147,7 +3258,8 @@ a `!!binary` that decodes to `budgets`. Both readers now take their
 top-level keys from one list (`shared/tests/manifest_keys.json`), so a key
 added to one is added to both; an older binary reading a newer manifest
 names the key it does not know and stops. Within a section, fields the
-binary does not read are still ignored.
+binary does not read were still ignored then; since the next entry (one
+type per field) an unknown key at any level is refused.
 
 **One type per field (Q28, Phase 37 part 2).** Every field of
 `culprit.yaml` has one type, written down once

@@ -75,7 +75,7 @@ create a fact, a divergence, a reading, a verdict or a hypothesis, and nothing
 reads what it writes: two `lint-imports` contracts in `worker/pyproject.toml`
 keep every other package from reaching a provider or importing `app.narrate`
 (the standard library's `urllib` and `http` and Google's SDK included); two
-more, since F44-045, hold `voyageai` to `app.rag` and keep `app.main`'s own
+more, since F44-045, hold `voyageai` to `app.rag` (`app.narrate` included since F44-094) and keep `app.main`'s own
 imports free of every client; and `scripts/check_no_llm_imports.py` forbids `app.narrate` in every
 deterministic package and covers `api/app`. Nothing in the binary calls a
 model.

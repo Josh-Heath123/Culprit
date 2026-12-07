@@ -27,6 +27,7 @@ import (
 
 	"github.com/josh-heath123/culprit/cli/internal/check"
 	"github.com/josh-heath123/culprit/cli/internal/diverge"
+	"github.com/josh-heath123/culprit/cli/internal/docs"
 	"github.com/josh-heath123/culprit/cli/internal/extract"
 	"github.com/josh-heath123/culprit/cli/internal/model"
 	"github.com/josh-heath123/culprit/cli/internal/render"
@@ -36,24 +37,6 @@ import (
 // "dev" rather than a plausible-looking number, so an unstamped binary
 // is obvious in a bug report instead of claiming to be a release.
 var Version = "dev"
-
-// Exit codes — Phase 29 field 7, verbatim: `0` clean, `1` divergences at
-// or above the configured severity, `2` execution error.
-//
-// **This corrects Phase 28, which had 1 and 2 the other way round.** That
-// binary reserved 2 for findings and used 1 for errors, on the reasonable
-// but wrong assumption that "error" is the lower code. The plan is the
-// contract and it says otherwise, and the plan is right: the useful
-// distinction for a CI script is `if culprit check; then` — clean — with
-// 1 meaning "the tool worked and your build has a problem" and 2 meaning
-// "the tool itself could not run", which is a different alert entirely.
-// Nothing depends on the old numbering: `culprit intent` has no findings
-// and Phase 28 is unreleased.
-const (
-	exitOK       = 0
-	exitFindings = 1
-	exitError    = 2
-)
 
 func main() {
 	os.Exit(execute(os.Args[1:], os.Stdout, os.Stderr))
@@ -82,6 +65,13 @@ func execute(arguments []string, stdout, stderr io.Writer) int {
 		var unverified *verificationError
 		if errors.As(err, &unverified) {
 			return exitFindings
+		}
+		// It ran and checked nothing: not clean, and not a failure to run.
+		// Its report is printed; the line says why nothing was checked.
+		var nothing *nothingCheckedError
+		if errors.As(err, &nothing) {
+			fmt.Fprintln(stderr, errorLine(err))
+			return exitNothingChecked
 		}
 		fmt.Fprintln(stderr, errorLine(err))
 		return exitError
@@ -149,16 +139,26 @@ func newRootCommand() *cobra.Command {
 	root := &cobra.Command{
 		Use:   "culprit",
 		Short: "Find out what your system is supposed to do, and what it actually does",
-		Long: `culprit builds three planes of truth about a system —
-INTENT (what it is supposed to do), CONFIGURED (what an environment is
-set up to do) and OBSERVED (what actually happened) — and reports where
-they diverge.
+		Long: `culprit builds three planes of truth about a system — INTENT (what it is
+supposed to do), CONFIGURED (what an environment is set up to do) and
+OBSERVED (what a running system answers) — and reports where they disagree.
 
-This build implements the INTENT plane (culprit intent, culprit check),
-the CONFIGURED plane (culprit env capture, culprit diff) and the
-OBSERVED plane (culprit probe). See docs/DIAGNOSTIC_PLAN.md,
-docs/PROBES.md for what each probe asks of a running system, and
-docs/PERMISSIONS.md before granting it access to an environment.`,
+  culprit intent        print what the repository says the system should do
+  culprit check         compare the repository with itself, for CI
+  culprit env capture   read what an environment is configured to do
+  culprit diff          compare two environments, and each with the repository
+  culprit probe         take one read-only reading from a running system
+  culprit diagnose      walk from a symptom to its root cause, citing readings
+  culprit verify        measure again after a fix, and judge whether it fixed it
+  culprit agent         run probes and walks where your services run
+  culprit mcp           serve these tools to a coding agent over MCP
+  culprit version       print this binary's version
+
+Nothing writes to the system under test.
+
+  culprit.yaml, every key:            ` + docs.Manifest + `
+  what each probe asks of a system:   ` + docs.Probes + `
+  what to grant it:                   ` + docs.Permissions,
 		SilenceUsage:  true,
 		SilenceErrors: true,
 		Version:       Version,
@@ -172,6 +172,9 @@ docs/PERMISSIONS.md before granting it access to an environment.`,
 	root.AddCommand(newVerifyCommand())
 	root.AddCommand(newAgentCommand())
 	root.AddCommand(newMCPCommand())
+	root.AddCommand(newVersionCommand())
+	withExitCodes(root)
+	withExamples(root)
 	return root
 }
 
@@ -237,7 +240,7 @@ source is a visible gap in the report, never a silent one.`,
 	}
 
 	command.Flags().StringVarP(&manifestPath, "file", "f", "",
-		"path to culprit.yaml (default: search upward from the working directory)")
+		manifestFlagUsage)
 	command.Flags().StringVar(&format, "format", "text", "output format: text or json")
 	command.Flags().StringSliceVar(&only, "component", nil,
 		"extract only these components (repeatable)")
@@ -280,6 +283,10 @@ func captureTime() time.Time {
 	return time.Now().UTC()
 }
 
+// manifestFlagUsage is -f's usage on every command that reads
+// culprit.yaml, all of which find it through resolveManifestPath.
+const manifestFlagUsage = "path to culprit.yaml (default: search upward from the working directory)"
+
 // resolveManifestPath finds culprit.yaml.
 //
 // Searching upward from the working directory, rather than requiring
@@ -313,9 +320,9 @@ func resolveManifestPath(explicit string) (string, error) {
 		parent := filepath.Dir(directory)
 		if parent == directory {
 			return "", fmt.Errorf(
-				"no culprit.yaml found here or in any parent directory. " +
-					"Create one describing your components, or pass -f. " +
-					"See docs/EXTRACTOR_PROTOCOL.md")
+				"no culprit.yaml found here or in any parent directory. "+
+					"Create one describing your components, or pass -f. "+
+					"Every key it can hold: %s", docs.Manifest)
 		}
 		directory = parent
 	}

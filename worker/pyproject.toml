@@ -152,7 +152,9 @@ forbidden_modules = ["app.narrate"]
 
 # F44-045: Voyage is an embedding client, and only app.rag embeds. Its own
 # contract, because app.rag is a source of the one above and must keep
-# importing voyageai; every other source of that contract is a source here.
+# importing voyageai; every other source of that contract is a source here,
+# and so is app.narrate (F44-094): the narrator is exempt from the provider
+# contract, not from this one.
 [[tool.importlinter.contracts]]
 name = "only RAG reaches Voyage"
 type = "forbidden"
@@ -162,6 +164,7 @@ source_modules = [
     "app.db",
     "app.env",
     "app.memory",
+    "app.narrate",
     "app.observability",
     "culprit_model",
 ]

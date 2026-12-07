@@ -45,6 +45,7 @@ import (
 	"strings"
 	"sync"
 
+	"github.com/josh-heath123/culprit/cli/internal/docs"
 	"github.com/josh-heath123/culprit/cli/internal/model"
 )
 
@@ -165,15 +166,15 @@ func Parse(raw map[string]Raw) (Grants, error) {
 		capability := Capability(name)
 		if strings.HasSuffix(name, ".write") {
 			return Grants{}, fmt.Errorf(
-				"grants.%s: no write capability exists (docs/DIAGNOSTIC_PLAN.md §2.7). "+
+				"grants.%s: no write capability exists. "+
 					"Culprit reads environments; it never changes them, and there is no "+
 					"setting that makes it", name)
 		}
 		takesList, ok := known[capability]
 		if !ok {
 			return Grants{}, fmt.Errorf(
-				"grants.%s: not a capability. See docs/PERMISSIONS.md for the list "+
-					"(a typo here is a permission you believe you gave and did not)", name)
+				"grants.%s: not a capability. %s lists them "+
+					"(a typo here is a permission you believe you gave and did not)", name, docs.Permissions)
 		}
 		switch {
 		case takesList && entry.Enabled != nil:

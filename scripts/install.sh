@@ -148,7 +148,8 @@ main() {
     say ""
     say "Next: run it in a repository with a culprit.yaml."
     say "    culprit intent"
-    say "See docs/EXTRACTOR_PROTOCOL.md for what it reads and what it never reads."
+    say "What culprit.yaml holds: https://github.com/Josh-Heath123/Culprit/blob/main/docs/MANIFEST.md"
+    say "What it reads and never reads: https://github.com/Josh-Heath123/Culprit/blob/main/docs/EXTRACTOR_PROTOCOL.md"
 }
 
 main "$@"

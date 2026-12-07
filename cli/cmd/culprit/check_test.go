@@ -45,15 +45,29 @@ func run(t *testing.T, arguments ...string) (string, error) {
 }
 
 // TestExitCodeContract is Phase 29 field 7, which names the codes
-// explicitly: 0 clean, 1 findings, 2 execution error. They are a
-// contract with every CI script written against the first release, so
-// they are asserted rather than assumed.
+// explicitly: 0 clean, 1 findings, 2 execution error; and since Phase 44
+// batch 5 (F44-018), 3 ran but nothing was checked. They are a contract
+// with every CI script written against the first release, so they are
+// asserted rather than assumed.
 func TestExitCodeContract(t *testing.T) {
 	t.Run("a clean repository exits zero", func(t *testing.T) {
-		_, err := run(t, "check", "-f", filepath.Join(faultsDir, "clean", "culprit.yaml"),
+		// Facts compared, and none disagree.
+		_, err := run(t, "check", "-f", filepath.Join("..", "..", "testdata", "fixtures", "react-web", "culprit.yaml"),
 			"--no-plugins")
 		if err != nil {
 			t.Fatalf("expected a clean exit, got %v", err)
+		}
+	})
+
+	t.Run("a repository with nothing to compare is not clean", func(t *testing.T) {
+		// faults/clean declares no source root, so no fact is extracted.
+		// This subtest asserted exit 0 until F44-018: "No divergences. 0
+		// fact(s) compared" was a green CI run that checked nothing.
+		_, err := run(t, "check", "-f", filepath.Join(faultsDir, "clean", "culprit.yaml"),
+			"--no-plugins")
+		var nothing *nothingCheckedError
+		if !errors.As(err, &nothing) {
+			t.Fatalf("expected nothing checked (exit 3), got %v", err)
 		}
 	})
 
@@ -164,8 +178,10 @@ func TestTheGateSaysWhyAnUnknownFindingFailedIt(t *testing.T) {
 
 func TestOutputFileIsWrittenAndStdoutStaysQuiet(t *testing.T) {
 	destination := filepath.Join(t.TempDir(), "culprit.sarif")
+	// A fixture that compares facts, so the run is clean (exit 0); one
+	// that compares none exits 3 since F44-018.
 	stdout, err := run(t, "check",
-		"-f", filepath.Join(faultsDir, "clean", "culprit.yaml"),
+		"-f", filepath.Join("..", "..", "testdata", "fixtures", "react-web", "culprit.yaml"),
 		"--no-plugins", "--format", "sarif", "--output", destination)
 	if err != nil {
 		t.Fatalf("check: %v", err)
@@ -315,23 +331,53 @@ func TestTheNetworkBoundaryIsAnAllowlist(t *testing.T) {
 
 	// The commands themselves (F44-045). A main package links everything
 	// below it, and cobra alone links net, so a command's dependencies
-	// cannot be held to the allowlist; its own imports can. No package
-	// under cmd/ may import net, net/http or crypto/tls itself: a command
+	// cannot be held to the allowlist; its own imports can. A command
 	// reaches the network only through internal/probe or
-	// internal/transport, which the loop above holds.
+	// internal/transport, which the loop above holds, so no standard-library
+	// package a command imports may be, or link, net, net/http or crypto/tls
+	// (F44-095: held by what it links, not by its name, so net/rpc, net/smtp
+	// and the rest fail too, with no list of them). The module's own packages
+	// are held by the loop above; a third-party package a command imports is
+	// not held here (LIMITS).
 	commands := strings.Fields(strings.TrimSpace(string(goList(t, module+"cmd/..."))))
 	if len(commands) == 0 {
 		t.Fatal("go list cmd/... found no package; expected cmd/culprit")
 	}
 	for _, full := range commands {
 		pkg := strings.TrimPrefix(full, module)
-		imports := goList(t, "-f", `{{join .Imports "\n"}}`, full)
-		for _, line := range strings.Split(strings.TrimSpace(string(imports)), "\n") {
-			dep := strings.TrimSpace(line)
-			if _, guarded := allowed[dep]; guarded {
-				t.Errorf("%s imports %s itself: %s. A command reaches the network only through "+
-					"internal/probe or internal/transport (D8, amended 2026-11-03).", pkg, dep, reasons[dep])
+		imports := strings.Fields(string(goList(t, "-f", `{{join .Imports " "}}`, full)))
+		if len(imports) == 0 {
+			continue
+		}
+		listing := goList(t, append([]string{"-f", `{{.ImportPath}}|{{.Standard}}|{{join .Deps " "}}`}, imports...)...)
+		standard := 0
+		for _, line := range strings.Split(strings.TrimSpace(string(listing)), "\n") {
+			parts := strings.SplitN(strings.TrimSpace(line), "|", 3)
+			if len(parts) != 3 {
+				t.Fatalf("go list gave %q; expected path|standard|deps", line)
 			}
+			if parts[1] != "true" {
+				continue
+			}
+			standard++
+			for _, dep := range append([]string{parts[0]}, strings.Fields(parts[2])...) {
+				if _, guarded := allowed[dep]; !guarded {
+					continue
+				}
+				if dep == parts[0] {
+					t.Errorf("%s imports %s itself: %s. A command reaches the network only through "+
+						"internal/probe or internal/transport (D8, amended 2026-11-03).", pkg, dep, reasons[dep])
+				} else {
+					t.Errorf("%s imports %s, which links %s: %s. A command reaches the network only "+
+						"through internal/probe or internal/transport (D8, amended 2026-11-03).",
+						pkg, parts[0], dep, reasons[dep])
+				}
+			}
+		}
+		if standard == 0 {
+			// Every command imports fmt at the least: none found means the
+			// listing was not read, and a check of nothing passes everything.
+			t.Fatalf("%s: no standard-library import found among %d", pkg, len(imports))
 		}
 	}
 }

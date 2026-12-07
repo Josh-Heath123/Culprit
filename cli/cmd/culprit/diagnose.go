@@ -73,10 +73,7 @@ investigation for POST /investigations.
 Before the walk, the environment is captured under its own grants, and the
 investigation, the request behind each reading and that capture are kept
 in --state-dir, so ` + "`culprit verify <id>`" + ` can check a fix later. When the
-grants allow no capture, the investigation says so.
-
-Exit codes: 0 a complete diagnosis, 1 a partial one (it says why), 2 the
-command could not run.`,
+grants allow no capture, the investigation says so.`,
 		Args: cobra.ExactArgs(1),
 		RunE: func(command *cobra.Command, args []string) error {
 			investigation, err := runDiagnose(command.Context(), diagnoseInput{
@@ -97,7 +94,7 @@ command could not run.`,
 		},
 	}
 	command.SilenceUsage = true
-	command.Flags().StringVarP(&manifestPath, "file", "f", "", "path to culprit.yaml (default: search upward from the working directory)")
+	command.Flags().StringVarP(&manifestPath, "file", "f", "", manifestFlagUsage)
 	command.Flags().StringVar(&environment, "env", "", "the environment to diagnose, as declared under environments:")
 	command.Flags().StringVar(&from, "from", "", "the component this binary runs inside, if any — where edge, token and config probes can be placed")
 	command.Flags().StringVar(&reference, "reference", "", "an environment where the symptom does not occur, for the counterfactual criterion")
@@ -107,7 +104,7 @@ command could not run.`,
 	command.Flags().BoolVar(&noPlugins, "no-plugins", false, "extract INTENT with the built-in artefact readers only")
 	command.Flags().DurationVar(&pluginTimeout, "plugin-timeout", 90*time.Second, "how long any one extractor plugin may run")
 	command.Flags().DurationVar(&timeout, "timeout", 10*time.Second, "per-operation network timeout")
-	command.Flags().StringVar(&stateDir, "state-dir", defaultStateDir(), "where to keep the investigation for `culprit verify` ($CULPRIT_STATE_DIR)")
+	command.Flags().StringVar(&stateDir, "state-dir", defaultStateDir(), "where to keep the investigation for culprit verify ($CULPRIT_STATE_DIR)")
 	return command
 }
 

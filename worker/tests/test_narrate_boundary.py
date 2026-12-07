@@ -67,12 +67,16 @@ def test_the_provider_contract_names_the_standard_librarys_clients() -> None:
 
 
 def test_only_rag_reaches_voyage() -> None:
+    # Every package but app.rag, which embeds, and app.main, which schedules
+    # the embedding job and is held by a contract of its own. The narrator
+    # too (F44-094): _app_modules() leaves it out for the two contracts
+    # above, where it is the one exempt, but it is not exempt here.
     contract = _contract("only RAG reaches Voyage")
     assert contract["forbidden_modules"] == ["voyageai"]
     sources = set(contract["source_modules"])
-    missing = (_app_modules() - {"app.rag"}) - sources
+    missing = ((_app_modules() | {"app.narrate"}) - {"app.rag"}) - sources
     assert not missing, f"{sorted(missing)} not named as a source"
-    assert "app.rag" not in sources and "culprit_model" in sources
+    assert "app.rag" not in sources and "app.main" not in sources and "culprit_model" in sources
 
 
 def test_app_main_imports_no_client_itself() -> None:

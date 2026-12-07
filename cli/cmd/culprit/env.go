@@ -106,25 +106,39 @@ envelope then carries (never a report). --format text is for reading.`,
 			}
 			defer func() { _ = closer() }()
 			if format == "text" {
-				return report.RenderCapture(writer, bundle)
+				if err := report.RenderCapture(writer, bundle); err != nil {
+					return err
+				}
+			} else {
+				envelope, err := capture.Seal(bundle, key)
+				if err != nil {
+					return err
+				}
+				encoder := json.NewEncoder(writer)
+				encoder.SetIndent("", "  ")
+				if err := encoder.Encode(envelope); err != nil {
+					return err
+				}
 			}
-			envelope, err := capture.Seal(bundle, key)
-			if err != nil {
-				return err
+			// F44-018: a capture that saw nothing is written all the same
+			// (it lists what was refused), and exits 3.
+			if len(bundle.Facts) == 0 {
+				return &nothingCheckedError{why: fmt.Sprintf(
+					"the capture of environment %q holds no fact: %d capability(ies) refused and "+
+						"%d source(s) skipped, each listed in it", arguments[0], len(bundle.Refused),
+					len(bundle.Skipped))}
 			}
-			encoder := json.NewEncoder(writer)
-			encoder.SetIndent("", "  ")
-			return encoder.Encode(envelope)
+			return nil
 		},
 	}
 	command.Flags().StringVarP(&manifestPath, "file", "f", "",
-		"path to culprit.yaml (default: search upward from the working directory)")
+		manifestFlagUsage)
 	command.Flags().StringVar(&format, "format", "json",
 		"json (a sealed capture envelope) or text")
 	command.Flags().StringVarP(&outputPath, "output", "o", "",
 		"write to this file instead of stdout")
 	command.Flags().StringVar(&signKey, "sign-key", "",
-		"sign the envelope with this Ed25519 private key (PKCS#8 PEM, as `openssl genpkey -algorithm ed25519` writes)")
+		"sign the envelope with this Ed25519 private key (PKCS#8 PEM, as openssl genpkey -algorithm ed25519 writes)")
 	command.Flags().StringSliceVar(&only, "component", nil,
 		"capture only these components (repeatable)")
 	command.Flags().DurationVar(&timeout, "command-timeout", 30*time.Second,
@@ -156,8 +170,7 @@ set it; the live schema is behind the migration head), and two
 environments that differ from each other (different image digests,
 different installed versions, a key set to a different kind of value).
 
-Everything the capture was refused is listed. Exit codes as for
-` + "`culprit check`" + `: 0 clean, 1 findings at or above --fail-on, 2 error.`,
+Everything the capture was refused is listed.`,
 		Args: cobra.ExactArgs(2),
 		RunE: func(command *cobra.Command, arguments []string) error {
 			threshold, err := parseFailOn(failOn)
@@ -226,11 +239,20 @@ Everything the capture was refused is listed. Exit codes as for
 				threshold); failed != nil {
 				return failed
 			}
+			// F44-018: if neither capture holds a fact, neither environment
+			// was compared with anything (exit 3).
+			if len(captures[0].Facts) == 0 && len(captures[1].Facts) == 0 {
+				return &nothingCheckedError{why: fmt.Sprintf(
+					"neither environment's capture holds a fact (%q: %d refused, %q: %d refused), "+
+						"so neither was compared; the report lists what was refused",
+					captureName(captures[0]), len(captures[0].Refused),
+					captureName(captures[1]), len(captures[1].Refused))}
+			}
 			return nil
 		},
 	}
 	command.Flags().StringVarP(&manifestPath, "file", "f", "",
-		"path to culprit.yaml (default: search upward from the working directory)")
+		manifestFlagUsage)
 	command.Flags().StringVar(&format, "format", "text", "output format: text, json, sarif or junit")
 	command.Flags().StringVarP(&outputPath, "output", "o", "", "write the report to this file instead of stdout")
 	command.Flags().StringVar(&failOn, "fail-on", "degrades",

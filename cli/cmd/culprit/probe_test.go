@@ -31,6 +31,12 @@ environments:
       net.dns.resolve: true
 `
 
+// nothingChecked: the run ended in exit 3 (exitcodes.go).
+func nothingChecked(err error) bool {
+	var nothing *nothingCheckedError
+	return errors.As(err, &nothing)
+}
+
 func writeProbeFixture(t *testing.T) string {
 	t.Helper()
 	path := filepath.Join(t.TempDir(), "culprit.yaml")
@@ -96,8 +102,10 @@ func TestProbeRefusesWhatIsNotGrantedAndSaysWhich(t *testing.T) {
 	stdout, err := run(t, "probe", "component:orders-api", "-f", path,
 		"--env", "staging", "-p", "probe.net.tcp_connect",
 		"--input", "host=127.0.0.1", "--input", "port=9")
-	if err != nil {
-		t.Fatalf("a refusal is not a finding and must exit zero, got %v", err)
+	// A refusal is not a finding (1); with no reading that passed or
+	// failed, nothing was checked (3, F44-018; it was 0).
+	if !nothingChecked(err) {
+		t.Fatalf("a run of refusals must exit 3, nothing checked; got %v", err)
 	}
 	if !strings.Contains(stdout, "REFUSED") {
 		t.Errorf("expected a refusal section:\n%s", stdout)
@@ -115,8 +123,8 @@ func TestProbeWithNoEnvironmentGrantsNothing(t *testing.T) {
 	path := writeProbeFixture(t)
 	stdout, err := run(t, "probe", "component:orders-api", "-f", path,
 		"-p", "probe.net.dns_resolve", "--input", "host=example.com")
-	if err != nil {
-		t.Fatalf("probe: %v", err)
+	if !nothingChecked(err) {
+		t.Fatalf("probe: want nothing checked (exit 3), got %v", err)
 	}
 	if !strings.Contains(stdout, "REFUSED") {
 		t.Errorf("without --env nothing should be granted:\n%s", stdout)
@@ -148,8 +156,8 @@ func TestProbeJSONOutputCarriesRefusals(t *testing.T) {
 	path := writeProbeFixture(t)
 	stdout, err := run(t, "probe", "component:orders-api", "-f", path,
 		"--env", "staging", "-p", "probe.db.connect", "--format", "json", "--no-plugins")
-	if err != nil {
-		t.Fatalf("probe: %v", err)
+	if !nothingChecked(err) {
+		t.Fatalf("probe: want nothing checked (exit 3), got %v", err)
 	}
 	// A no-grant run that produced an empty, clean-looking report was a
 	// real defect in Phase 30's first audit. The refusals must be in the
@@ -247,6 +255,37 @@ func TestAFailingDatabaseProbeNeverPrintsTheDSN(t *testing.T) {
 		// a report that says nothing.
 		if !strings.Contains(stdout, "orders-db") {
 			t.Errorf("%s output does not name the database it failed to reach:\n%s", format, stdout)
+		}
+	}
+}
+
+// F44-034: `culprit probe` finds culprit.yaml as every other command does,
+// searching upward from the working directory, through the same function.
+// It defaulted -f to ./culprit.yaml, so from a subdirectory it could not
+// find the manifest every other command found.
+func TestProbeFindsTheManifestAsEveryCommandDoes(t *testing.T) {
+	root := filepath.Dir(writeProbeFixture(t))
+	below := filepath.Join(root, "services", "orders")
+	if err := os.MkdirAll(below, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	t.Chdir(below)
+	code, stdout, stderr := exitOf(t, "probe", "component:orders-api", "--env", "staging",
+		"-p", "probe.net.tcp_connect", "--input", "host=127.0.0.1", "--input", "port=9")
+	// Refused, so nothing was checked (3): what matters is that it ran.
+	if code != exitNothingChecked || !strings.Contains(stdout, "REFUSED") {
+		t.Errorf("from a subdirectory: exit %d\nstdout:\n%s\nstderr:\n%s", code, stdout, stderr)
+	}
+
+	// The same flag on every command that reads culprit.yaml.
+	for _, command := range allCommands(fullRoot()) {
+		flag := command.Flags().Lookup("file")
+		if flag == nil {
+			continue
+		}
+		if flag.DefValue != "" || flag.Usage != manifestFlagUsage {
+			t.Errorf("%s -f: default %q, usage %q; every command searches upward (%q)",
+				command.CommandPath(), flag.DefValue, flag.Usage, manifestFlagUsage)
 		}
 	}
 }

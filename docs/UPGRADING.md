@@ -408,6 +408,29 @@ of. Nothing in the database changes and no migration runs.
 - **`AGENT_TASK_DEADLINE_MINUTES`** (F44-014), optional: a claimed agent
   task open longer than this (15 minutes) is failed, never re-queued.
 
+## Exit code 3: it ran, but nothing was checked (Phase 44 batch 5)
+
+Every command now keeps one convention: `0` it ran and the result is
+clean, `1` it ran and the result is one a pipeline should stop on, `2` it
+could not run, `3` it ran but nothing was checked. Each command's
+`--help` ends with what each code means for it. These runs exited `0` and
+now exit `3`, with a line on stderr saying why:
+
+- `culprit check` when no fact was extracted, so nothing was compared
+  ("No divergences. 0 fact(s) compared");
+- `culprit diff` when neither environment's capture holds a fact;
+- `culprit env capture` when the capture holds no fact. The capture is
+  still written, and lists what was refused;
+- `culprit probe` when no reading passed or failed: every one was refused
+  or inconclusive;
+- `culprit agent verify` on an audit log with no entries.
+
+No other code changed. A CI step that ran one of these and treated
+anything but `0` as a failure now fails where it used to pass on nothing,
+which is the point. A step that must pass on nothing can accept `3`
+explicitly (`culprit check || [ $? -eq 3 ]`); fix what the stderr line
+names instead where you can.
+
 ## Agent tasks stored before Phase 44 may hold a token
 
 Since Phase 44 batch 1 the control plane refuses an agent task that sets a

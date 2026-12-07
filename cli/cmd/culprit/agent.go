@@ -153,8 +153,7 @@ func newAgentVerifyCommand() *cobra.Command {
 		Use:   "verify <audit-log>",
 		Short: "Check an audit log's hash chain",
 		Long: `Reads the whole log and checks every entry's hash and its link to the entry
-before it. An edited, removed or reordered entry is named by its line.
-Exit 0 intact, 1 broken, 2 unreadable.`,
+before it. An edited, removed or reordered entry is named by its line.`,
 		Args:         cobra.ExactArgs(1),
 		SilenceUsage: true,
 		RunE: func(command *cobra.Command, args []string) error {
@@ -167,6 +166,9 @@ Exit 0 intact, 1 broken, 2 unreadable.`,
 				// it found is that the chain is broken.
 				fmt.Fprintln(command.ErrOrStderr(), "culprit: the audit log is broken:", err)
 				return &findingsError{}
+			}
+			if count == 0 {
+				return &nothingCheckedError{why: args[0] + " has no entries, so there was no chain to check"}
 			}
 			fmt.Fprintf(command.OutOrStdout(), "%s: %d entries, chain intact\n", args[0], count)
 			return nil
