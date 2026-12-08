@@ -267,10 +267,10 @@ From the plans of record:
 | [`docs/GUIDE.md`](docs/GUIDE.md) | every feature, how it works, installation, the tutorial, the agent surface, testing, layout |
 | [`docs/LIMITS.md`](docs/LIMITS.md) | every threshold, heuristic and gap a user can hit |
 | [`docs/PROBES.md`](docs/PROBES.md) | each probe, its grant and its verdicts |
-| [`docs/PERMISSIONS.md`](docs/PERMISSIONS.md) | every grant and database role |
-| [`docs/SECURITY.md`](docs/SECURITY.md) | what a compromised agent or control plane can and cannot do |
+| [`docs/PERMISSIONS.md`](docs/PERMISSIONS.md), [`docs/SECURITY.md`](docs/SECURITY.md) | every grant and database role; what a compromised agent or control plane can and cannot do |
 | [`docs/INSTALL.md`](docs/INSTALL.md), [`docs/UPGRADING.md`](docs/UPGRADING.md) | a real host, and upgrades |
 | [`docs/EXTRACTOR_PROTOCOL.md`](docs/EXTRACTOR_PROTOCOL.md) | writing an extractor |
+| [`docs/FIELD_TRIAL.md`](docs/FIELD_TRIAL.md) | running Culprit on a project you do not control, and recording what it finds |
 | [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) | the architecture, layer by layer |
 | [`docs/DIAGNOSTIC_PLAN.md`](docs/DIAGNOSTIC_PLAN.md) | the decisions of record (D1–D8) and their history |
 

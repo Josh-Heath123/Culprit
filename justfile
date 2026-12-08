@@ -120,6 +120,11 @@ check-migration-round-trip:
 check-backup-restore:
     uv run --project api python scripts/check_backup_restore.py
 
+# docs/FIELD_TRIAL.md's commands, as written, against a vendored third-party
+# project; fails on any write into it (F44-019). Needs `just cli-build` and uv.
+check-field-trial:
+    python3 scripts/check_field_trial.py
+
 
 # --- The culprit CLI and the extractors (Phase 28) --------------------
 #
