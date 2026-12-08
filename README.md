@@ -252,13 +252,13 @@ From the plans of record:
   verification, the MCP surface and narration. Performance, Phases 36–39
   ([`docs/PERFORMANCE_PLAN.md`](docs/PERFORMANCE_PLAN.md)): budgets, the
   database's statements and indexes, bundles, lists and N+1.
-- **In progress.** Phase 40, the new identity
-  ([`docs/DELIVERY_PLAN.md`](docs/DELIVERY_PLAN.md)): the dashboard is done;
-  the repository is this change.
-- **Planned.** Phase 41, one required gate on `main`; Phase 42, ownership on
-  the record; Phase 43, signed commits, pinned actions and attested
-  artifacts. The demonstration video, from [`docs/video/`](docs/video), linked
-  here once it exists. No release binaries are published yet.
+  Delivery, Phases 40–43 ([`docs/DELIVERY_PLAN.md`](docs/DELIVERY_PLAN.md)):
+  the identity, a required gate, signed commits and attested artifacts.
+- **In progress.** Phase 44 ([`docs/FIELD_READINESS_PLAN.md`](docs/FIELD_READINESS_PLAN.md)),
+  an audit before the first field trial; still to come: retiring the
+  telemetry-era surfaces, the dashboard's findings, a readiness verdict.
+- **Not yet.** No release binaries; private images; the video
+  ([`docs/video/`](docs/video)).
 
 ## Documentation
 

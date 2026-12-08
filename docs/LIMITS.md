@@ -1847,11 +1847,12 @@ exists for that purpose.
 ## The control plane cannot run a probe
 
 `POST /probes/{id}/run` returns `503`. Probes execute in the `culprit`
-binary, where the environment is, and no agent transport exists to reach
-one from the API — that is Phase 33's work. The endpoint validates the
-probe id and tells you the equivalent local command. It is an honest
-not-yet-available rather than a stub that fabricates a reading, but if
-you were expecting to trigger probes from the dashboard, you cannot.
+binary, where the environment is, never in the API. The endpoint
+validates the probe id and tells you the equivalent local command. To run
+one from the control plane, give a paired agent a task: `POST
+/agents/{id}/tasks` with `kind: probe` (an admin's session), which the agent
+claims over its own outbound connection and answers with a reading (Phase
+33). The control plane itself never dials anything.
 
 Relatedly, `GET /probes` serves the catalogue from a committed JSON file
 that mirrors the Go one. The mirror is checked for validity but the two
@@ -2514,13 +2515,15 @@ running. So a fact only a plugin extracts (a route registered in code, a
 client call site) is not known to an agent's walk, and a probe that needs
 one says so as inconclusive.
 
-## The agent takes tasks from a local directory, every two seconds
+## The agent takes one task at a time, every two seconds
 
-In this release `culprit agent` reads tasks from `<tasks>/inbox` and
-answers them in `<tasks>/outbox`, polling every 2 seconds (`--poll`); tasks
-run one at a time, in file-name order. There is no transport to the
-control plane yet (Phase 33 part 2), so nothing in the dashboard can send
-one a task.
+`culprit agent` claims its tasks from the control plane its configuration
+names (`control_plane.url`), over its own signed, outbound connection,
+since Phase 33 part 2; or, with `--tasks`, reads them from
+`<tasks>/inbox` and answers them in `<tasks>/outbox`. Either way it asks
+every 2 seconds (`--poll`) and runs tasks one at a time, in the order it
+receives them (file-name order from a directory), so a long walk delays the
+tasks behind it.
 
 ## An agent's clock must be within five minutes of the control plane's
 

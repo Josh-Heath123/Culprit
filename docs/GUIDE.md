@@ -390,6 +390,48 @@ checks the same thing itself before it publishes: each `publish` and
 release run verifies what it just attested, with both flags, and fails if it
 does not hold.
 
+### What Culprit leaves on a machine, and how to remove it
+
+Nothing outside these, and nothing inside a project you point it at
+(`docs/FIELD_TRIAL.md` is held to that by CI).
+
+| What | Where | Holds | To remove |
+|---|---|---|---|
+| The CLI | `cli/bin/culprit` (`culprit.exe` on Windows), from `just cli-build` | the binary | delete it |
+| The CLI's state directory | `$CULPRIT_STATE_DIR`, else `%LocalAppData%\culprit` on Windows, `$XDG_STATE_HOME/culprit` or `~/.local/state/culprit` elsewhere | each investigation `diagnose` kept for `verify`: its readings, the requests behind them, and a capture of the environment | delete the directory; a deleted investigation can no longer be verified |
+| An agent's files | where its configuration names them: its key, its audit log, and `state/` beside the log | the agent's private key (its identity), every task it ran, what its verifications need | revoke it first (Settings → Agents), then delete them |
+| The extractors' environments | `extractors/python/.venv`, `extractors/node/node_modules` in your clone | their dependencies | delete them |
+| `just quickstart`'s secrets | `infra/.env.prod`, mode 0600 | every database password, the JWT signing key, the project token, **and the admin password in clear** | delete it once the stack is gone; a new quickstart makes another |
+| `just quickstart`'s data | Docker volumes `culprit-quickstart_quickstart-postgres-data`, `culprit-quickstart_quickstart-redis-data`, `culprit-quickstart_quickstart-caddy-data`, `culprit-quickstart_quickstart-caddy-config` | everything the control plane stored | `docker compose -f infra/docker-compose.quickstart.yml --env-file infra/.env.prod --profile demo --profile narrator-stub down -v` (`just quickstart-down` keeps them) |
+| `just quickstart`'s images | `culprit-quickstart-*` and `culprit-faults-demo:local`, built here; `timescale/timescaledb-ha`, `redis`, `python`, `curlimages/curl`, pulled | code only | `docker image rm` each, or `docker image prune` |
+| `just quickstart`'s files | `cli/bin/culprit-quickstart`, `cli/bin/quickstart-investigation.json` | a Linux binary; the investigation it posted | delete them |
+| `just up`'s data | Docker volumes `signalstack_postgres-data`, `signalstack_redis-data`, `signalstack_tempo-data`, `signalstack_grafana-data` | the development database, traces and dashboards | `docker compose --env-file infra/.env -f infra/docker-compose.yml down -v` |
+| A real install | on the VM: `~/culprit` (with `.env.prod`), the volumes `culprit_postgres-data`, `culprit_redis-data`, `culprit_caddy-data`, `culprit_caddy-config` | the control plane's data and secrets | back up first (`docs/UPGRADING.md`), then `docker compose -f docker-compose.prod.yml --env-file .env.prod down -v` and delete `~/culprit` |
+
+Container logs are Docker's, kept beside each container and removed with it
+(`docs/LIMITS.md`, "What the control plane logs").
+
+### What is safe to attach to a bug report
+
+- **Safe:** `culprit --version`; a capture file, which holds names and
+  shapes, and literal values only for keys you allowlisted
+  (`config.read.values`); the exit code and the command you ran.
+- **Read it first:** the output of `check`, `intent`, `diff`, `probe`,
+  `diagnose` and `verify`, text or JSON, and an investigation's JSON. Each
+  passes through a redactor that removes the credential shapes it knows,
+  and no pattern catches every secret (`docs/LIMITS.md`, "Secrets: two
+  layers"): an extractor's message, a service's answer or a hostname can
+  still say more than you want public.
+- **Never:** `infra/.env.prod`, `infra/.env`, `.env.prod` on a VM, an
+  agent's key file, or anything from the state directory, whose captures can
+  hold allowlisted values. And **cut the `Log in as:` line from `just
+  quickstart`'s output**: outside CI, near its end, it prints the admin
+  username and password (`Log in as: admin / …`), read from
+  `infra/.env.prod`.
+
+A security issue is reported privately, as [`SECURITY.md`](../SECURITY.md)
+says, never in a public issue.
+
 ## Usage: one project, end to end
 
 This is a project like the one [the README's](../README.md#see-it-work) `diff` and `probe` captures were made from. It takes five minutes,
