@@ -697,7 +697,7 @@ jobs:
       - name: Build the CLI, as `just cli-build` does
         run: cd cli && go build -o bin/culprit ./cmd/culprit
       - name: Run the GUIDE's tour and INSTALL's first diagnosis as written
-        run: python3 scripts/check_documented_paths.py
+        run: uv run --project api python scripts/check_documented_paths.py
 
   # Phase 32.1 part 2: the interface, end to end, in a browser, against the
   # stack `just quickstart` builds from this commit — sign in, read a

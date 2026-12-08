@@ -128,7 +128,7 @@ check-field-trial:
 # The GUIDE's tour and INSTALL's first diagnosis, every block as written
 # (F44-081). Needs `just cli-build`, uv, python3 and Docker; about five minutes.
 check-documented-paths:
-    python3 scripts/check_documented_paths.py
+    uv run --project api python scripts/check_documented_paths.py
 
 
 # --- The culprit CLI and the extractors (Phase 28) --------------------

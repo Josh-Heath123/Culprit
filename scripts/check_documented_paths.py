@@ -22,6 +22,7 @@ directory may be left inside the project.
 Exit 0: both documents ran as written and every claim held. 1: a command
 failed, or a claim did not hold. 2: it could not run.
 
+Run with `uv run --project api` (it builds a subject with culprit_model).
 Needs the CLI at cli/bin/culprit (`just cli-build`), uv, python3, Docker, and
 /tmp/culprit-tour not to exist (the tour makes it; this removes it after).
 """
@@ -46,15 +47,20 @@ GUIDE_START = "## Usage: one project, end to end"
 GUIDE_END = "**On your own repository:**"
 INSTALL_SECTION = "## 8. Your first diagnosis"
 
-#: The reader's own values for INSTALL's first diagnosis, set to the tour's project.
-INSTALL_VALUES = {
-    "PROJECT": TOUR,
-    "ENVIRONMENT": "local",
-    "ROUTE": "http:api/GET /health",
-    "BASE_URL": "http://127.0.0.1:8765",
-    "SYMPTOM": "web",
-    "FROM": "web",
-}
+def install_values() -> dict[str, str]:
+    """The reader's own values for INSTALL's first diagnosis, set to the tour's
+    project. The route's subject is built, never formatted (§2.3)."""
+    from culprit_model.subjects import SubjectKind
+    from culprit_model.subjects import build as build_subject
+
+    return {
+        "PROJECT": TOUR,
+        "ENVIRONMENT": "local",
+        "ROUTE": build_subject(SubjectKind.HTTP, component="api", method="GET", path="/health"),
+        "BASE_URL": "http://127.0.0.1:8765",
+        "SYMPTOM": "web",
+        "FROM": "web",
+    }
 
 #: Wait until /health answers on 8765, as the GUIDE does.
 WAIT = (
@@ -150,7 +156,7 @@ def script(guide: list[str], install: list[str], state: str) -> str:
     for number, block in enumerate(guide, start=1):
         lines += [f"echo '@@GUIDE block {number}'", block]
     lines += ["echo '@@GUIDE done'"]
-    values = " ".join(f"{key}={value!r}" for key, value in INSTALL_VALUES.items())
+    values = " ".join(f"{key}={value!r}" for key, value in install_values().items())
     lines += [f"export {values}"]
     if install:
         lines += ["echo '@@INSTALL fault'", READERS_FAULT]
