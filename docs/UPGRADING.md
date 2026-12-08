@@ -483,6 +483,22 @@ longer can; reach them through an SSH tunnel instead. The production and
 quickstart compose files are unchanged: the frontend's is the only port
 either publishes beyond this machine.
 
+## The version and commit need a sign-in (Phase 44 batch 6b, Q55)
+
+`GET /health` (`/api/health` behind Caddy) answers `{"status": "ok"}` and
+nothing else. The version and commit it used to name are at `GET /version`
+(`/api/version`), for a signed-in user, with the same bearer token the
+dashboard uses. A script or monitor that read `version` or `commit` from
+`/health` must sign in and read `/version` instead; one that checks only
+the status needs nothing. `culprit --version` is unchanged.
+
+## Deploy copies the backup scripts (Phase 44 batch 6b, Q54)
+
+The deploy job now copies `scripts/backup.sh` and `scripts/restore.sh` to
+`~/culprit/scripts/` with the compose files. Copies you made by hand
+elsewhere still work; the documented command is the one under "Back up
+first".
+
 ## Agent tasks stored before Phase 44 may hold a token
 
 Since Phase 44 batch 1 the control plane refuses an agent task that sets a
@@ -538,6 +554,14 @@ password hashes, so keep the file as you keep `infra/.env.prod`. It reads
 `infra/docker-compose.prod.yml` and `infra/.env.prod` beside `scripts/`;
 `--compose-file`, `--env-file` and `--out-dir` name others. A dump that
 fails leaves `<name>.partial`, never a file that looks like a backup.
+
+On a VM the deploy job set up, the files are flat in `~/culprit` and the
+scripts in `~/culprit/scripts/` (Q54), so name them:
+
+```bash
+cd ~/culprit
+scripts/backup.sh --compose-file docker-compose.prod.yml --env-file .env.prod
+```
 
 Everything is dumped, which is simpler than choosing and cheap at this
 project's scale. If you ever restore, these are what nothing else can give

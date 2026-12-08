@@ -406,14 +406,15 @@ Nothing outside these, and nothing inside a project you point it at
 | `just quickstart`'s images | `culprit-quickstart-*` and `culprit-faults-demo:local`, built here; `timescale/timescaledb-ha`, `redis`, `python`, `curlimages/curl`, pulled | code only | `docker image rm` each, or `docker image prune` |
 | `just quickstart`'s files | `cli/bin/culprit-quickstart`, `cli/bin/quickstart-investigation.json` | a Linux binary; the investigation it posted | delete them |
 | `just up`'s data | Docker volumes `signalstack_postgres-data`, `signalstack_redis-data`, `signalstack_tempo-data`, `signalstack_grafana-data` | the development database, traces and dashboards | `docker compose --env-file infra/.env -f infra/docker-compose.yml down -v` |
-| A real install | on the VM: `~/culprit` (with `.env.prod`), the volumes `culprit_postgres-data`, `culprit_redis-data`, `culprit_caddy-data`, `culprit_caddy-config` | the control plane's data and secrets | back up first (`docs/UPGRADING.md`), then `docker compose -f docker-compose.prod.yml --env-file .env.prod down -v` and delete `~/culprit` |
+| A real install | on the VM: `~/culprit` (with `.env.prod`, `scripts/` and `backups/`), the volumes `culprit_postgres-data`, `culprit_redis-data`, `culprit_caddy-data`, `culprit_caddy-config` | the control plane's data and secrets | back up first (`docs/UPGRADING.md`) and move the backup off `~/culprit`, then `docker compose -f docker-compose.prod.yml --env-file .env.prod down -v` and delete `~/culprit` |
 
 Container logs are Docker's, kept beside each container and removed with it
 (`docs/LIMITS.md`, "What the control plane logs").
 
 ### What is safe to attach to a bug report
 
-- **Safe:** `culprit --version`; a capture file, which holds names and
+- **Safe:** `culprit --version`, and the control plane's `GET /api/version`
+  (signed in); a capture file, which holds names and
   shapes, and literal values only for keys you allowlisted
   (`config.read.values`); the exit code and the command you ran.
 - **Read it first:** the output of `check`, `intent`, `diff`, `probe`,

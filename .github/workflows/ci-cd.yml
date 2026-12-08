@@ -794,15 +794,17 @@ jobs:
         env:
           QUICKSTART_HTTP_PORT: "8088"
         run: script -qefc "just quickstart" /dev/null
-      # F44-069: the control plane says which commit it runs, and it is this one.
-      - name: The api names the commit it was built from
+      # F44-069 and Q55: the control plane names the commit it runs, and it is
+      # this one, to a signed-in user only; GET /health answers status alone.
+      # localhost, the quickstart's site address: Caddy answers any other
+      # host with an empty 200, which proves nothing.
+      - name: The api names the commit it was built from, signed in only
         run: |
-          # localhost, the quickstart's site address: Caddy answers any other
-          # host with an empty 200, which proves nothing.
-          health=$(curl -fsS http://localhost:8088/api/health)
-          echo "GET /api/health: $health"
-          python3 -c 'import json,sys; h=json.loads(sys.argv[1]); sys.exit(0 if h["commit"]==sys.argv[2] else 1)' \
-            "$health" "$(git rev-parse HEAD)"
+          read_env() { grep -E "^$1=" infra/.env.prod | cut -d= -f2- | sed 's/\$\$/$/g'; }
+          CULPRIT_E2E_USERNAME=$(read_env QUICKSTART_ADMIN_USERNAME)
+          CULPRIT_E2E_PASSWORD=$(read_env QUICKSTART_ADMIN_PASSWORD)
+          export CULPRIT_E2E_USERNAME CULPRIT_E2E_PASSWORD
+          python3 scripts/check_api_version.py http://localhost:8088/api "$(git rev-parse HEAD)"
       # F44-088: the request above came through Caddy on port 80; Caddy is
       # not root, and binds 80 only by its file capability.
       - name: Caddy serves as a user other than root
@@ -1038,6 +1040,20 @@ jobs:
           source: "infra/docker-compose.prod.yml,infra/deploy.sh"
           target: "~/culprit"
           strip_components: 1
+
+      # Q54 (ruled 2026-12-08): the documented backup is on the host it
+      # backs up. Kept under scripts/, so a backup lands in ~/culprit/backups
+      # (backup.sh writes beside its own directory). Held by
+      # scripts/tests/test_deploy_copies.py.
+      - name: Copy the backup and restore scripts to the VM
+        uses: appleboy/scp-action@ff85246acaad7bdce478db94a363cd2bf7c90345 # v1.0.0
+        with:
+          host: ${{ secrets.SSH_HOST }}
+          username: ${{ secrets.SSH_USER }}
+          key: ${{ secrets.SSH_PRIVATE_KEY }}
+          port: ${{ secrets.SSH_PORT || 22 }}
+          source: "scripts/backup.sh,scripts/restore.sh"
+          target: "~/culprit"
 
       # Runs ON the VM (infra/deploy.sh), not from this runner against a
       # remote DB: pull images -> alembic upgrade head -> restart ->

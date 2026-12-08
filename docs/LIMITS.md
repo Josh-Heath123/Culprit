@@ -2025,10 +2025,12 @@ and post-restore calls. Three things follow:
   `backup-restore` job, every pull request). Restoring into another
   Postgres or TimescaleDB version is UNTESTED.
 
-The deploy job copies only `infra/docker-compose.prod.yml` and
-`infra/deploy.sh` to the VM, so `scripts/backup.sh` and
-`scripts/restore.sh` are not there until you copy them (INSTALL,
-"Upgrading"). Before batch 6a both scripts were also stored without their
+Since batch 6b (Q54) the deploy job copies `scripts/backup.sh` and
+`scripts/restore.sh` to `~/culprit/scripts/` on the VM. There they find
+neither `infra/` file by default, so they are run with `--compose-file
+docker-compose.prod.yml --env-file .env.prod` (UPGRADING, "Back up
+first"). A VM last deployed before batch 6b has neither script until the
+next deploy. Before batch 6a both scripts were also stored without their
 executable bit, so `scripts/backup.sh` as documented failed with
 "Permission denied" on Linux.
 
@@ -2044,13 +2046,14 @@ checkout, such as the CLI's Docker image (built without `.git`), or with
 `0.1.0` until `VERSION` moves: the commit is what tells two builds apart.
 
 The control plane answers `GET /health` (`/api/health` behind the
-dashboard's Caddy) with `{"status": "ok", "version": ..., "commit": ...}`,
-without a credential and without touching the database, so it says only
-that the process answers, not that the database does. The commit comes
-from a build argument: CI's image build and `just quickstart` pass it, and
-an image built any other way says `unknown`. Anyone who can reach the
-dashboard can read both, which tells them which release, and so which
-known defects, the install runs.
+dashboard's Caddy) with `{"status": "ok"}` alone, without a credential and
+without touching the database, so it says only that the process answers,
+not that the database does. The version and commit are at `GET /version`
+(`/api/version`), for any signed-in user (Q55): a public commit would tell
+anyone which release, and so which known defects, the install runs. A
+signed-in user of any role can still read it. The commit comes from a
+build argument: CI's image build and `just quickstart` pass it, and an
+image built any other way says `unknown`.
 
 ## Four defaults made safer (Phase 44 batch 6a, decision 8)
 
