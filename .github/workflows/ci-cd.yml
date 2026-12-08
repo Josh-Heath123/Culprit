@@ -639,6 +639,23 @@ jobs:
       - name: Migration round trip
         run: uv run --project api python scripts/check_migration_round_trip.py
 
+  # F44-017 (Phase 44 batch 6a): a backup taken as docs/UPGRADING.md says,
+  # restored into a fresh Postgres as it says, every table's rows compared
+  # with the original's. The production compose file's own postgres service,
+  # given the migration round trip's rows and a row in each hypertable; the
+  # documented blocks run as written (scripts/check_backup_restore.py).
+  backup-restore:
+    needs: typecheck
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          enable-cache: true
+      - name: Back up and restore as docs/UPGRADING.md says
+        run: uv run --project api python scripts/check_backup_restore.py
+
   # Phase 32.1 part 2: the interface, end to end, in a browser, against the
   # stack `just quickstart` builds from this commit — sign in, read a
   # complete and a partial investigation, every surviving route at four
@@ -707,6 +724,28 @@ jobs:
         env:
           QUICKSTART_HTTP_PORT: "8088"
         run: script -qefc "just quickstart" /dev/null
+      # F44-069: the control plane says which commit it runs, and it is this one.
+      - name: The api names the commit it was built from
+        run: |
+          # localhost, the quickstart's site address: Caddy answers any other
+          # host with an empty 200, which proves nothing.
+          health=$(curl -fsS http://localhost:8088/api/health)
+          echo "GET /api/health: $health"
+          python3 -c 'import json,sys; h=json.loads(sys.argv[1]); sys.exit(0 if h["commit"]==sys.argv[2] else 1)' \
+            "$health" "$(git rev-parse HEAD)"
+      # F44-088: the request above came through Caddy on port 80; Caddy is
+      # not root, and binds 80 only by its file capability.
+      - name: Caddy serves as a user other than root
+        run: |
+          frontend=$(docker ps -q --filter label=com.docker.compose.service=frontend)
+          test "$(echo "$frontend" | wc -w)" -eq 1
+          uid=$(docker exec "$frontend" sh -c 'stat -c %u /proc/1')
+          echo "caddy runs as uid $uid: $(docker exec "$frontend" id)"
+          test "$uid" != "0"
+          docker exec "$frontend" sh -c 'grep -E "^Cap(Eff|Prm)" /proc/1/status'
+          page=$(curl -fsS http://localhost:8088/)
+          echo "$page" | grep -q '<div id="root">'
+          echo "GET / through Caddy: the dashboard's page, $(echo "$page" | wc -c) bytes"
       - name: End-to-end journeys
         env:
           QUICKSTART_HTTP_PORT: "8088"
@@ -965,6 +1004,7 @@ jobs:
       - fault-library
       - test
       - migration-round-trip
+      - backup-restore
       - e2e
       - narration-parity
       - build

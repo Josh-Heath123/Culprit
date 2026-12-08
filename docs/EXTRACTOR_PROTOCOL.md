@@ -482,5 +482,5 @@ that URL to download yet. Build from source in the meantime:
 
 ```
 git clone https://github.com/Josh-Heath123/Culprit
-cd Culprit && just cli-build      # -> cli/bin/culprit
+cd Culprit && just cli-build      # -> cli/bin/culprit (culprit.exe on Windows)
 ```

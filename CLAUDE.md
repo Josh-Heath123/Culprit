@@ -11,9 +11,9 @@ its branch and whether the gates are green; §3 is the open-questions inbox; §4
 the phase ledger; §5 the last run report. This file describes the repository;
 the handoff describes where the work is. If they disagree, the handoff wins.
 
-- **Current phase:** 44, batch 5 (the interface) — on branch
-  `phase-44-b5`, from `d88008d`; not started. Brief: the field-readiness
-  plan's §6.
+- **Current phase:** 44, batch 6a (a safe first run) — on branch
+  `phase-44-b6a`, from `6648538`; complete, awaiting review (PR #90).
+  Brief: the field-readiness plan's §6.
 - **Plan of record:** `docs/FIELD_READINESS_PLAN.md` (Phase 44), after
   `docs/DELIVERY_PLAN.md` (40–43), `docs/PERFORMANCE_PLAN.md` (36–39) and
   `docs/DIAGNOSTIC_PLAN.md` (26–35). Read `DIAGNOSTIC_PLAN.md` §1 (D1–D8)
@@ -77,7 +77,7 @@ just lint / typecheck / lint-imports / check-schema-drift
 just check-no-llm-imports / check-invariants / check-scan-coverage
 just check-migration-round-trip                     # needs Docker
 just check-frontend-tokens
-just cli-build / cli-test / cli-lint                # Go CLI -> cli/bin/culprit
+just cli-build / cli-test / cli-lint                # Go CLI -> cli/bin/culprit[.exe]
 just extractors-test
 just fault-library             # every fault: injected, walked, fixed, verified (Docker)
 just intent [--format json]    # culprit intent over this repository

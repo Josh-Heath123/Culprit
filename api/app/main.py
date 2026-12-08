@@ -62,6 +62,7 @@ from app.readings.router import router as readings_router  # noqa: E402
 from app.registry.config import REGISTRY_ADMIN_DATABASE_URL  # noqa: E402
 from app.verifications.config import VERIFICATION_WRITER_DATABASE_URL  # noqa: E402
 from app.verifications.router import router as verifications_router  # noqa: E402
+from app.version import VERSION, commit  # noqa: E402
 
 configure_observability("culprit-api")
 
@@ -280,6 +281,14 @@ async def observability_middleware(
             request_bytes=int(declared) if declared.isdigit() else 0,
         )
         return response
+
+
+# F44-069: which version and commit this control plane runs, for a bug
+# report and for a person checking what a deploy put there. No credential
+# and no database: it answers whenever the process does. See app/version.py.
+@app.get("/health")
+async def health() -> dict[str, str]:
+    return {"status": "ok", "version": VERSION, "commit": commit()}
 
 
 app.include_router(auth_router)

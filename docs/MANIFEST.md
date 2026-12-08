@@ -319,7 +319,7 @@ invariants:
 
 | Field | Type | Meaning |
 |---|---|---|
-| `invariants[].subject` | str | Required. A subject URI, in canonical form. |
+| `invariants[].subject` | str | Required. One subject URI, in canonical form. A pattern ending in `*` is refused: an invariant is compared by equality, so a pattern would match nothing and check nothing. Write one invariant per subject. |
 | `invariants[].predicate` | str | Required. The claim made about the subject, such as `exists`, `required` or `audience`. |
 | `invariants[].value` | any | Optional. The value the claim must have. Left out, the invariant asserts that the subject exists. The expected value of a config key may not be written here. |
 | `invariants[].why` | str | Required: why this must hold. |

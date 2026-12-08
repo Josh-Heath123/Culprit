@@ -880,6 +880,13 @@ Two consequences worth knowing:
   *believe* a source, not whether it was surveying a surface. An
   invariant says "this route must exist"; it never says "and these are
   all of them".
+- **An invariant names one subject** (since Phase 44 batch 6a, Q53). A
+  subject ending in `*`, such as `http:orders-api/*`, is refused when the
+  manifest is read. Before, it was accepted and became a fact about the
+  pattern's own text, which no other fact's subject ever equals, so it
+  checked nothing and the report stayed clean. To assert several routes,
+  write one invariant for each. Suppressions and severity overrides still
+  take a pattern.
 
 ## The migration-chain reader understands literal Alembic operations only
 
@@ -1410,10 +1417,17 @@ scan in CI is what tells you a fix is due, and `.trivyignore` is not the
 answer when it does. A `replace` also overrides whatever version the Caddy
 release itself asks for, so a pin that is later *older* than Caddy's own
 requirement would silently downgrade it: drop each pin once the Caddy
-release you are on already satisfies it. As of 2026-12-07 the graph builds
-Caddy v2.11.7 with `golang.org/x/net` v0.62.0 and
-`github.com/go-jose/go-jose/v4` v4.1.6 replaced; `frontend/caddy/go.mod` is
-the record of what is pinned, and `frontend/Dockerfile` says why. To see
+release you are on already satisfies it; since Phase 44 batch 6a (Q51) a
+`replace` at or below the version the graph itself selects fails
+`scripts/tests/test_caddy_build.py`, which holds the graph's shape (Caddy,
+its standard modules, `go.sum` agreeing with `go.mod`) and not a Caddy
+version, so Dependabot can move Caddy. The test cannot tell whether a pin
+that still raises a version is still needed for its CVE: that is read from
+the advisory. As of 2026-12-07 the graph builds
+Caddy v2.11.9 with `golang.org/x/net` v0.62.0 replaced (v2.11.9 asks for
+v0.60.0); go-jose/v4's pin was dropped, since v2.11.9 asks for its v4.1.6
+itself. `frontend/caddy/go.mod` is the record of what is pinned, and
+`frontend/Dockerfile` says why. To see
 what a release asks for before deciding a pin, read its `go.mod`
 (`go mod download -json github.com/caddyserver/caddy/v2@<version>`).
 
@@ -1988,6 +2002,114 @@ quickstart at all: Git Bash maps that folder to `/tmp`, the recipe hands
 `$(pwd)` to `docker run -v`, and Docker reads `/tmp/...` as a path inside
 its own VM, which is empty. The secrets step then fails with
 "can't open file '/repo/scripts/bootstrap_env.py'". Clone anywhere else.
+
+## A backup restores only into a fresh Postgres, and holds role password hashes
+
+Since Phase 44 batch 6a (F44-017), `scripts/backup.sh` writes the roles
+(`pg_dumpall --roles-only`) and then the database (`pg_dump`) into one
+file, and `scripts/restore.sh` restores it into a fresh Postgres in one
+transaction that stops at the first error, wrapped in TimescaleDB's pre-
+and post-restore calls. Three things follow:
+
+- **Fresh only.** `restore.sh` refuses a database that holds any table.
+  The page used to say to restore into a migrated database, and doing that
+  exited 0 with 188 errors and left 9 of 34 tables empty, `api_keys`,
+  `readings` and `raw_events` among them. A restore over live data is not
+  offered at all; move the old volume aside first.
+- **The file is a secret.** The roles carry their SCRAM password hashes,
+  and the rows carry users' password hashes and API key hashes, as before.
+  Keep it as you keep `infra/.env.prod`.
+- **Same image, same TimescaleDB.** The restore was tested only into the
+  image the backup came from (`timescale/timescaledb-ha:pg16`, CI's
+  `backup-restore` job, every pull request). Restoring into another
+  Postgres or TimescaleDB version is UNTESTED.
+
+The deploy job copies only `infra/docker-compose.prod.yml` and
+`infra/deploy.sh` to the VM, so `scripts/backup.sh` and
+`scripts/restore.sh` are not there until you copy them (INSTALL,
+"Upgrading"). Before batch 6a both scripts were also stored without their
+executable bit, so `scripts/backup.sh` as documented failed with
+"Permission denied" on Linux.
+
+## Which version and commit: from the build, or "unknown"
+
+Since Phase 44 batch 6a (F44-069), `culprit --version` (and `culprit
+version`) prints the version stamped from `VERSION`, then the commit and
+whether the tree was clean, from the build information Go records:
+`culprit version 0.1.0 (commit 665bd2e3d37b, uncommitted changes)`. Go
+counts untracked files as uncommitted changes. A build outside a git
+checkout, such as the CLI's Docker image (built without `.git`), or with
+`-buildvcs=false`, says `commit unknown`. Every local build is still
+`0.1.0` until `VERSION` moves: the commit is what tells two builds apart.
+
+The control plane answers `GET /health` (`/api/health` behind the
+dashboard's Caddy) with `{"status": "ok", "version": ..., "commit": ...}`,
+without a credential and without touching the database, so it says only
+that the process answers, not that the database does. The commit comes
+from a build argument: CI's image build and `just quickstart` pass it, and
+an image built any other way says `unknown`. Anyone who can reach the
+dashboard can read both, which tells them which release, and so which
+known defects, the install runs.
+
+## Four defaults made safer (Phase 44 batch 6a, decision 8)
+
+- **Development ports (F44-085).** `just up` publishes Postgres, Redis,
+  Grafana and Tempo on 127.0.0.1 only; their credentials are in
+  `.env.example` for anyone to read. Every published port in every compose
+  file is on 127.0.0.1 except the frontend's, in production (80, 443) and
+  the quickstart (where the agent's containers reach it through Docker's
+  bridge gateway). `scripts/tests/test_compose_ports.py` holds it.
+- **The JWT key (F44-086).** The API refuses to start with a
+  `JWT_SECRET_KEY` under 32 bytes (HS256, RFC 7518 §3.2), by length only:
+  a long key that is still a guessable phrase is not refused.
+  `docs/UPGRADING.md` says what to do.
+- **Caddy (F44-088).** The frontend image runs Caddy as the `caddy` user,
+  binding 80 and 443 through the `cap_net_bind_service` file capability set
+  in its build stage. A runtime that drops that capability from the
+  container's bounding set (`cap_drop: [ALL]`, or a restricted Kubernetes
+  profile) leaves Caddy unable to bind them; Docker's defaults keep it. An
+  older root-owned Caddy volume needs one `chown`: `docs/UPGRADING.md`.
+- **curl in the quickstart (F44-092).** The quickstart posts its
+  investigation with `curlimages/curl`, pinned by tag and digest. Dependabot
+  reads no image named in a justfile, so the pin is moved by hand, and a
+  vulnerability in that image is not raised by anything here. The
+  quickstart still prints the admin password at its end, locally only, as
+  Q41 decided.
+
+## What the control plane logs, where, and how much is kept
+
+Every service writes its log to its container's stdout and stderr, and
+nowhere else: nothing in the control plane writes a log file. The API
+writes one JSON line per request (`http_request`: method, path without its
+query string, status, duration and the body's declared size; never a body
+or a header), plus a line at each refusal for authentication or a rate
+limit, stamped with the trace's id; spans go to Tempo when an OTLP endpoint
+is configured. The worker logs to stdout as well. Read them with
+`docker compose logs <service>`.
+
+Since Phase 44 batch 6a (F44-071), every service in every compose file
+this repository runs (`infra/`, `deploy/agent/`, the demo stack in
+`demo-services/faults/`) keeps its logs with Docker's `json-file` driver,
+in at most 3 files of 10 MB each per container (`x-logging` at the top of
+each file), so about 30 MB per container at most and the oldest lines are
+lost first. `scripts/tests/test_compose_logging.py` holds every compose
+file it finds to that, except two fixtures under `cli/testdata/` that are
+read as input and never run. A host that ships Docker's logs elsewhere
+(a logging driver set in `daemon.json`) is overridden by these settings
+for these services; change `x-logging` to keep shipping them.
+
+## On Windows, every `just` recipe needs Git Bash
+
+The justfile runs its recipes in `bash` (`set shell := ["bash", "-uc"]`),
+so on Windows `just` works only where Git Bash, from Git for Windows, is
+installed; run the documented commands from Git Bash, not PowerShell or
+`cmd`. Since Phase 44 batch 6a (F44-016), `just cli-build` writes
+`cli/bin/culprit.exe` on Windows (Go's `GOEXE`) and `cli/bin/culprit`
+everywhere else. Before, it wrote `culprit` with no extension on Windows,
+so PowerShell and an MCP client launching `culprit` ran whatever stale
+`culprit.exe` an earlier build had left, or nothing. A clone built before
+then may still hold that extensionless `cli/bin/culprit`: delete it. The
+binary is a native Windows executable; only the recipes need bash.
 
 ## The quickstart now builds a database for the demo
 

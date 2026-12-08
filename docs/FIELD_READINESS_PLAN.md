@@ -1514,12 +1514,157 @@ F44-095  A command may import any network package but the three named
   Shown by: `import _ "net/rpc"` planted in cmd/culprit; the test passed.
   net/rpc links net. The check on commands matches net, net/http and
   crypto/tls by name.
+
+Added by batch 5's screens (2026-12-07): the screenshots of record are the
+`screens` artifact of run 47875067592 (a copy is in ../audit-44/b5/screens4/).
+Judged by the run, with F44-097, -098, -099, -116 and -117 checked by hand;
+the review of batch 5 looked at F44-116 to F44-119 itself. Area: interface.
+Batch 7 closes those on screens it retires; batch 8 takes the rest.
+
+F44-096  The screens harness drew no state but populated (its first run)
+  Severity: S2 · Evidence: VERIFIED · Shown by: run 47863697466: every
+  synthetic state a byte copy of the populated one. Closed in batch 5, in the
+  harness.
+
+F44-097  A postmortem shows the embedding library's raw exception, with a
+         Retry that cannot succeed; the list's "embedding failed" gives no
+         reason
+  Severity: S3 · Evidence: VERIFIED · Shown by: postmortem--populated--*,
+  postmortems--populated--*
+
+F44-098  Literal backticks in the investigation's Verification panel
+  Severity: S3 · Evidence: VERIFIED · Shown by: investigation-*--populated--*
+  (Verifications.tsx:159)
+
+F44-099  "Culprit cannot yet re-run an investigation" beside a panel saying
+         culprit verify does
+  Severity: S3 · Evidence: VERIFIED · Shown by:
+  investigation-partial/boundary--populated--*. The sentence is only in the
+  e2e seeds (api/tests/data/investigations/), which are stale; no current code
+  writes it.
+
+F44-100  The root headline breaks mid-token at 390 and 768 px
+  Severity: S3 · Evidence: VERIFIED · Shown by:
+  investigation-*--populated--390, --768
+
+F44-101  The partial statement is a chain of colon-joined clauses
+  Severity: S3 · Evidence: VERIFIED · Shown by:
+  investigation-partial--populated--*
+
+F44-102  Copy names "Settings → Agents"; the navigation has no Settings
+  Severity: S4 · Evidence: VERIFIED · Shown by: investigations--*
+
+F44-103  Lime in the logo (I2); display-size mono; a violet "complete" badge
+  Severity: S4 · Evidence: VERIFIED/RISK · Shown by: the header;
+  investigation-complete--*
+
+F44-104  The fault tree comes last, over 1,000 px down at 390 and 768; the
+         symptom is shown twice
+  Severity: S4 · Evidence: VERIFIED · Shown by:
+  investigation-*--populated--390, --768
+
+F44-105  Narration's inline evidence chips break reading
+  Severity: S4 · Evidence: VERIFIED · Shown by: investigation-*--populated--*
+
+F44-106  "Reported by simulated."; the postmortem excerpt is its template's
+         headings
+  Severity: S4 · Evidence: VERIFIED · Shown by: postmortems--populated--*
+
+F44-107  Services: ingest keys unheaded; classification shown twice; wrapping
+         differs per card at 390
+  Severity: S3 · Evidence: VERIFIED · Shown by:
+  settings-services--populated--*
+
+F44-108  Placeholders look close to entered values
+  Severity: S4 · Evidence: RISK · Shown by: the create forms
+
+F44-109  Disabled primary buttons give no reason; dim labels
+  Severity: S4 · Evidence: RISK · Shown by: the create forms
+
+F44-110  Create forms and badges are built differently from page to page
+  Severity: S4 · Evidence: VERIFIED · Shown by: settings-*--populated--*
+
+F44-111  Incidents: an empty detail pane, and a doubled border
+  Severity: S4 · Evidence: VERIFIED · Shown by: incidents--*
+
+F44-112  The 404 page drops the navigation
+  Severity: S4 · Evidence: VERIFIED · Shown by: not-found--*
+
+F44-113  The login card moves when its error appears; the error is lower-case
+  Severity: S4 · Evidence: VERIFIED · Shown by: login--error--*
+
+F44-114  Small muted text that looks below AA (the in-page computation found
+         none)
+  Severity: S4 · Evidence: RISK · Shown by: several routes
+
+F44-115  Mono metadata is lower-case and not letter-spaced (I3)
+  Severity: S4 · Evidence: RISK · Shown by: several routes
+
+F44-116  Investigation pages: unbroken text escapes its panels, over the
+         sidebar
+  Severity: S2 · Evidence: VERIFIED · Shown by:
+  investigation-*--overflowing--*: 719, 527 and 375 px of sideways overflow at
+  390, 768 and 1440.
+
+F44-117  Incidents says "0 incidents ... there are none" while it is loading,
+         and beside "Couldn't load incidents."
+  Severity: S2 · Evidence: VERIFIED · Shown by: incidents--loading--*,
+  incidents--error--*
+
+F44-118  Investigations says "No agent is paired" when /api/agents failed
+  Severity: S2 · Evidence: VERIFIED · Shown by: investigations--error--*
+
+F44-119  A missing postmortem is "Couldn't load", with Try again and no way
+         back
+  Severity: S2 · Evidence: VERIFIED · Shown by: postmortem--empty--*
+
+F44-120  Every error state prints "Internal Server Error" and offers only Try
+         again
+  Severity: S3 · Evidence: VERIFIED · Shown by: *--error--* (7 routes at 3
+  widths)
+
+F44-121  Postmortems, services and investigations push past the screen at 390
+         and 768
+  Severity: S2 · Evidence: VERIFIED · Shown by: 651, 526, 285, 160 and 147 px
+  of sideways overflow (the manifest).
+
+F44-122  Long lists are unbounded; postmortems shows no count
+  Severity: S3 · Evidence: VERIFIED/RISK · Shown by:
+  settings-services--populated--390 is 102,539 px tall. RISK: postmortems
+  beyond 20 are dropped silently.
+
+F44-123  Services and users say nothing when empty; services reports one of
+         three failed calls
+  Severity: S3 · Evidence: VERIFIED/RISK · Shown by:
+  settings-services--empty--*, settings-users--empty--*
+
+F44-124  A missing investigation looks like an error
+  Severity: S3 · Evidence: VERIFIED · Shown by: investigation--empty--*
+
+F44-125  Narration items are joined with no separator
+  Severity: S4 · Evidence: RISK · Shown by: investigation-*--populated--*
+
+F44-126  The empty-state graticule crosses its text
+  Severity: S4 · Evidence: VERIFIED · Shown by: *--empty--*
+
+F44-127  Postmortems' empty copy sends a user to Incidents
+  Severity: S4 · Evidence: VERIFIED · Shown by: postmortems--empty--*
+
+F44-128  The login error is the API's wording, "invalid username or password"
+  Severity: S4 · Evidence: VERIFIED · Shown by: login--error--*
+
+F44-129  The MCP bound's tests let an answer up to 200 bytes over it through
+  Severity: S4 · Evidence: VERIFIED · Shown by: the review of batch 5: at
+  cli/internal/mcp/bound.go:106, `over <= 200` kept every test green; `over <=
+  1000` turned one red. The 40,000 is held to the item, not the byte. Area:
+  tests. Batch 6a.
 ```
 
-Every number from F44-001 to F44-095 is used once; numbers follow the
+Every number from F44-001 to F44-129 is used once; numbers follow the
 order the findings were drafted, so a few S3 and S4 entries sit out of
-numeric order in their block. F44-093 was added in batch 3, and F44-094
-and F44-095 by the review of batch 4.
+numeric order in their block. F44-093 was added in batch 3, F44-094
+and F44-095 by the review of batch 4, F44-096 to F44-128 by batch 5's
+screens, and F44-129 by the review of batch 5.
 
 ### Coverage record
 
@@ -2399,6 +2544,159 @@ and F44-095, found by the review of batch 4. Branch `phase-44-b5`, from
   raise it;
 - publish, release or deploy anything beyond what `main`'s push run already
   does, or touch the ruleset.
+
+### Review of batch 5 — the interface, merged as `6648538` (PR #89), 2026-12-07
+
+**Signed off, subject to step 0 of batch 6a.** Every command now says what its
+exit code means, and a check that compared nothing no longer reports itself
+clean. The help, the errors and MCP answers are fit for someone who has only
+the binary, and the dashboard has been seen for the first time. `main`'s push
+run did not start, for a reason outside the repository (below), so the code on
+`main` has not yet run there.
+
+**CI.** Read by id from GitHub's API:
+- 47875088877 on `30c942b` (the merge result) and 47878494110 on `891f3dc`
+  (the report): success on every job; `screens`, `publish` and `deploy`
+  skipped, as on every pull request. The fault library's results are unchanged
+  in all four shards (run 47860603935).
+- **`main`'s push run 47899982749 on `6648538` ended in `startup_failure`:**
+  no job ran, so nothing was tested or published. Attributed to GitHub, not
+  the code. GitHub's own dependency-graph workflow, which is not in this
+  repository, failed to start on the same commit in the same minutes
+  (47899816477). CodeQL and two more queued for minutes, and the repository
+  had never had a startup failure before. The workflow file is the one both
+  pull-request runs started and passed with. A run that never started cannot
+  be rerun, so batch 6a's step 0 starts one by hand.
+- **Every commit is Verified** by GitHub's API (35 of 35), and `5b6cbc4`'s
+  tree is exactly the review patch's.
+- **Dependabot.** #77 was closed by Dependabot itself 90 seconds after batch 4
+  merged, superseded by #82. Step 0 took #76, #78, #79 and #82 to #88, which
+  were open when the branch was cut, and left #81 out (Q51).
+
+**Verified here,** on `6648538` (Go 1.27.0):
+- `go test` in `cmd/culprit`, `mcp`, `docs`, `extract` and `isolate`: ok.
+  `lint-imports`: "only RAG reaches Voyage" is now broken by `voyageai` in
+  `app.narrate` (F44-094 closed).
+- **Mutations of its own, each restored:**
+  - red: `check` and `env diff` reporting exit 0 when nothing was compared;
+  - red: `net/http/httputil`, not the run's `net/rpc`, imported by
+    `cmd/culprit` (F44-095 closed);
+  - red: a plan document's name in an error under `internal/capture`;
+  - red: a backtick in `probe --format`'s usage;
+  - **survived:** the MCP bound letting an answer one byte over it through,
+    and up to 200 bytes; 1,000 turned a test red (F44-129).
+- **The screens.** At 390 px the investigation's panels spread to about 790
+  px; incidents says "there are none" beside its own loading skeletons;
+  investigations says no agent is paired when the call failed; a missing
+  postmortem offers a Try again that cannot help. The identity holds in every
+  one.
+
+**The run's decisions, accepted:**
+- **The screens harness corrected in the open:** red on 24 states first, then
+  each state from a fresh page load. The "never drawn" rule was narrowed once
+  after a run, and the narrowed rule still fails the red run's 24. It is this
+  batch's rule, not an inherited gate.
+- The literals test covers `internal/` as well as `cmd/culprit`: wider than
+  the brief, and right, since `internal/` builds messages the same user reads.
+- A cut MCP answer drops whole items from the end of the largest list first.
+  LIMITS says the cut is by position, not meaning.
+- The incident routes are UNTESTED (no incident in the e2e stack). Batch 7
+  retires them.
+
+**Rulings:**
+- **Q51: take Caddy 2.11.9.** F44-093's ruling said Dependabot keeps the graph
+  current. The test that pins `v2.11.7` stops that, so it is too strict. It
+  holds the graph's shape instead: Caddy plus the ruled plugins, built
+  read-only, its version whatever `go.mod` says and `go.sum` agrees with.
+  `replace` lines exist to raise a version above what the graph would choose:
+  go-jose's goes, because Caddy 2.11.9 asks for v4.1.6 itself; x/net's stays.
+  Batch 6a's step 0 takes #81 with that test change.
+- **Q52: no new arguments now.** The notice names `--max-answer-bytes`, which
+  is enough until a real project shows a tool's answer cut. Parked until the
+  field trial gives evidence.
+- **Q53: an invariant names one subject.** The comment is the intent. An
+  invariant becomes an INTENT fact whose subject is the pattern's literal
+  text, which no subject equals, so `http:orders-api/*` is accepted and then
+  checks nothing. That is a silent "clean", which §1's criterion 2 forbids.
+  Refused when the manifest is read, with a message saying so. Batch 6a.
+
+**The batches from here.** Batch 6 held about 25 findings, too many for one
+run. It is split, and the dashboard gets a batch of its own:
+- **6a, a safe first run:** the code and configuration a newcomer's first run
+  depends on (below).
+- **6b, documentation and the runbook:** F44-019 (the runbook and a private
+  record of a confirmed finding, as decided on 2026-11-23), -030, -031, -037,
+  -046, -067, -068, -070, -078, -079 (with `render_captures.py` accepting exit
+  3), -080 and -081. Briefed at 6a's review.
+- **7, legacy retirement,** unchanged. Its run lists which screen findings
+  close because their screen is retired.
+- **8, the dashboard's defects,** on the screens that stay. Those not closed
+  by batch 7, from F44-096 to F44-128, ruled at batch 7's review. Every change
+  is shown in before-and-after screenshots that the owner approves before it
+  merges. No change to the identity.
+
+### Batch 6a — a safe first run (brief, 2026-12-07)
+
+**Findings:** F44-016, -017, -069, -071, -072, -085, -086, -088, -092 and
+-129; Q51 and Q53; F44-099's stale seeds. Branch `phase-44-b6a`, from
+`origin/main`; its first commit is this review.
+
+**Decided:**
+1. **Step 0.** `main`'s push run on `6648538` never started (above). Start
+   CI/CD on `main` by hand, with `deploy` and `screens` left unticked. Read it
+   by id: every job green, `publish` and `deploy` skipped. If it is red
+   anywhere, attribute it before anything else.
+   - Then the Dependabot pull requests open when the branch is cut, as in
+     batch 5: merged one at a time, signed, with the suites each touches. That
+     includes #81 under Q51, with the pin test changed as ruled and go-jose's
+     `replace` removed, the read-only build shown passing.
+   - Push and run `/ci` before decision 2.
+2. **Q53.** An invariant whose subject ends in `*` is refused when the
+   manifest is read, with a message saying an invariant names one subject.
+   `docs/MANIFEST.md` says so. Test first.
+3. **The MCP bound to the byte (F44-129).** A test over a range of bounds,
+   from just above the smallest answer to past the whole one, holds every
+   answer at or under its bound. The failing case: `over <= 1` at
+   `bound.go:106`, which every test passes today.
+4. **Windows (F44-016),** as the audit proposed. `cli-build` names its output
+   with `go env GOEXE`, held by a test of the recipe. INSTALL states Git Bash
+   as a Windows prerequisite.
+5. **Backup and restore (F44-017, -072).** A CI job backs up the
+   migration-round-trip database with the documented command, restores it into
+   a fresh one, and compares every table's rows. It runs red first, on today's
+   instructions. Then the commands and UPGRADING's table list are corrected,
+   and INSTALL's upgrade takes a backup first.
+6. **Versions (F44-069).** `culprit --version` reports the commit it was built
+   from and whether the tree was clean, from Go's build information. The API
+   reports its version and commit in `/health`, or wherever it already reports
+   a version. Test first.
+7. **Logs (F44-071).** Every service in the compose files has bounded logs (a
+   size and a file count), held by a test over every service in every compose
+   file. LIMITS says what the control plane logs, and where.
+8. **F44-085, -086, -088, -092,** as ruled in the review of batch 4:
+   - development ports published on 127.0.0.1 only, held by a test over every
+     published port;
+   - the API refuses a `JWT_SECRET_KEY` shorter than 32 bytes, with CI's own
+     keys checked first;
+   - Caddy runs as a user other than root, keeping port 80 by a file
+     capability set in the build stage, held by a test of the final stage and
+     shown serving in e2e;
+   - `curlimages/curl` pinned by digest; the password line stays (Q41).
+   - Each is shown red first.
+9. **F44-099.** The e2e seeds' stale sentence is replaced by what today's walk
+   writes, so the screens show the product as it is. Test data only.
+
+**Do NOT:**
+- change the dashboard's code or look: batch 8 does that, with the owner;
+- change a verdict, what counts as evidence, or an exit code;
+- change a dependency beyond the Dependabot pull requests in step 0;
+- weaken a gate to make its mutation test pass, or mark a test skipped or to
+  fail;
+- change the fault library's expectations: if an outcome changes, stop and
+  raise it;
+- publish, release or deploy anything beyond what `main`'s push run already
+  does, or touch the ruleset. The hand-started run in step 0 leaves `deploy`
+  unticked.
 
 ---
 

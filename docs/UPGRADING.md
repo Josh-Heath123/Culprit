@@ -431,6 +431,58 @@ which is the point. A step that must pass on nothing can accept `3`
 explicitly (`culprit check || [ $? -eq 3 ]`); fix what the stderr line
 names instead where you can.
 
+## An invariant may not name a pattern (Phase 44 batch 6a, Q53)
+
+A `culprit.yaml` whose `invariants:` entry has a subject ending in `*`
+(such as `http:orders-api/*`) is now refused when it is read, and every
+command that reads it exits `2` with a message naming the entry. It used to
+load and then check nothing: the invariant became a fact about the
+pattern's own text, which matched no other fact. Replace it with one
+invariant for each subject you mean, or delete it. Suppressions and
+severity overrides still take a pattern.
+
+## A short JWT_SECRET_KEY is refused at start-up (Phase 44 batch 6a, F44-086)
+
+The API now refuses to start when `JWT_SECRET_KEY` is shorter than 32
+bytes; HS256 needs a key of at least 256 bits. The message gives the
+length, never the key. The placeholder in `api/.env.example` and
+`infra/.env.prod.example` is refused, so a deployment still running on it
+stops at the upgrade, where before it signed sessions with a key anyone
+could read. Set a new key before you upgrade:
+
+```bash
+python -c "import secrets; print(secrets.token_urlsafe(32))"
+```
+
+A key from `scripts/bootstrap_env.py` is already long enough. Changing the
+key signs everyone out once.
+
+## The frontend runs Caddy as a user other than root (Phase 44 batch 6a, F44-088)
+
+The frontend image runs Caddy as the `caddy` user, keeping ports 80 and
+443 through a file capability, so no published port moves. A new volume
+is created owned by that user. A `caddy-data` or `caddy-config` volume
+made by an earlier image belongs to root, and Caddy cannot then write its
+certificates. Hand both to the new user once, before starting the new
+frontend:
+
+```bash
+docker compose -f infra/docker-compose.prod.yml --env-file infra/.env.prod \
+  run --rm --no-deps --user 0 --entrypoint chown frontend -R caddy:caddy /data /config
+```
+
+The quickstart's volumes (`quickstart-caddy-data`, `quickstart-caddy-config`)
+are its own; `just quickstart-down` and a fresh `just quickstart` make
+them anew.
+
+## The development stack is reachable from this machine only (Phase 44 batch 6a, F44-085)
+
+`just up` publishes Postgres, Redis, Grafana and Tempo on 127.0.0.1 only.
+A tool on another machine that reached them on this one's address no
+longer can; reach them through an SSH tunnel instead. The production and
+quickstart compose files are unchanged: the frontend's is the only port
+either publishes beyond this machine.
+
 ## Agent tasks stored before Phase 44 may hold a token
 
 Since Phase 44 batch 1 the control plane refuses an agent task that sets a
@@ -472,27 +524,43 @@ see the repository's Releases/tags for what's available.
 
 ## Back up first
 
-Always, before running the migration step above:
+Always, before running the migration step above, from the repository's
+root:
 
 ```bash
 scripts/backup.sh
 ```
 
-Dumps the whole database — simpler than trying to selectively exclude
-tables, and cheap enough at this project's scale that there's no reason
-to. But not every table matters equally if you ever need to actually
-restore from one:
+It writes `backups/culprit-<timestamp>.sql.gz`: the roles first (they own
+the tables and are named in every grant, and a fresh Postgres has none of
+them), then the whole database, schema and rows. The roles carry their
+password hashes, so keep the file as you keep `infra/.env.prod`. It reads
+`infra/docker-compose.prod.yml` and `infra/.env.prod` beside `scripts/`;
+`--compose-file`, `--env-file` and `--out-dir` name others. A dump that
+fails leaves `<name>.partial`, never a file that looks like a backup.
 
-- **Disposable:** `raw_events` — the highest-volume table by far
-  (`docs/LIMITS.md`), and the one thing in this database that regenerates
-  itself the moment ingestion resumes. Losing recent history here is a
-  gap in the timeline, not data you can't get back some other way.
-- **Irreplaceable:** `postmortems`, `services`, `service_dependencies`,
-  `users`, `incident_candidates` (and its `incident_anomalies` join
-  table), `api_keys`. This is the corpus that actually matters — your
-  team's postmortem history, who's registered to talk to this install and
-  with what key, who can log in, and the incident record itself. None of
-  it can be regenerated; a backup exists to protect this part.
+Everything is dumped, which is simpler than choosing and cheap at this
+project's scale. If you ever restore, these are what nothing else can give
+back:
+
+- **Who can use this install:** `users`, `api_keys`, and the agents with
+  what they may do and have done: `agents`, `agent_allowances`,
+  `agent_tasks`, `agent_pairing_codes`, `agent_nonces` and the append-only
+  `agent_audit_log`.
+- **What was found and fixed:** `investigations` with `hypotheses`,
+  `fault_edges`, `investigation_readings` and `fault_edge_readings`;
+  `verifications` and `narrations`, both append-only.
+- **The system model:** `components`, `connections` and `contracts`. It can
+  be applied again from your `culprit.yaml` (`just apply-model`), if you
+  still have it.
+- **History, read-only since Phase 32:** `postmortems`,
+  `incident_candidates` and their links, `architecture_decisions`,
+  `ai_change_records`, `anomalies` and `invariant_violations`.
+
+The rest comes back by running Culprit again: `captures` and
+`configured_facts` from a capture, `intent_facts` and `divergences` from a
+check, `readings` from probes (kept 90 days anyway), `raw_events` and
+`observed_service_edges` from telemetry as it arrives.
 
 A migration that turns out to be wrong is far cheaper to recover from
 with a backup than without one, even though most migrations in this
@@ -500,31 +568,36 @@ project are additive and low-risk.
 
 ## Restoring a backup
 
+Into a **fresh** Postgres: a new, empty data volume, not migrated, nothing
+in it. Stop the stack, move the old volume aside (or point the `postgres`
+service at a new one), and start Postgres alone, from the directory that
+holds `infra/`:
+
 ```bash
-gunzip -c backups/culprit-<timestamp>.sql.gz | docker compose \
-  -f docker-compose.prod.yml --env-file .env.prod exec -T postgres \
-  psql -U "$POSTGRES_USER" -d "$POSTGRES_DB"
+docker compose -f infra/docker-compose.prod.yml --env-file infra/.env.prod up -d --wait postgres
 ```
 
-**Restore into a database that has already had `alembic upgrade head` run
-against it, not a bare, freshly-created Postgres instance.** The dump
-includes `GRANT`/`OWNER TO` statements for this project's own DB roles
-(`ingestion-writer`, `api-reader`, `postmortem-writer`, and so on) —
-those roles only exist once the migrations that create them have run, so
-restoring into a database that's never been migrated prints a page of
-`ERROR: role "..." does not exist`. Verified directly: the actual table
-data still restores correctly even with those errors present (`psql`
-keeps going past individual statement failures), but they're confusing
-enough on a real disaster-recovery night that they're worth avoiding —
-bring the target database up to the same schema version first
-(`docker compose run --rm api alembic upgrade head` against an otherwise
-empty database creates the roles and tables with no data in them, then
-the restore populates them), rather than restoring into a completely
-untouched Postgres.
+Then, from the repository's root:
 
-Restoring into a database that already has data in it will conflict on
-existing rows — restore into a fresh (but migrated) database, not over a
-live one, unless you've already torn the live one down first.
+```bash
+scripts/restore.sh backups/culprit-<timestamp>.sql.gz
+```
+
+It reads `infra/docker-compose.prod.yml` and `infra/.env.prod` as
+`scripts/backup.sh` does (`--compose-file`, `--env-file`), and restores in
+one transaction that stops at the first error: the roles, then the schema,
+the rows and the grants, wrapped in TimescaleDB's own pre- and post-restore
+calls. Either everything is restored or nothing is. It refuses a database
+that already holds a table, because restoring over one loses data without
+failing: until Phase 44 batch 6a this page said to restore into a migrated
+database, and doing so left 9 of 34 tables empty, `api_keys` and `readings`
+among them, while `psql` exited 0 (F44-017). Then start the rest of the
+stack (`infra/deploy.sh`, or `docker compose up -d`) and check that
+`docker compose run --rm api alembic current` names the revision you backed
+up at.
+
+CI takes a backup and restores it exactly as this page says on every pull
+request, and compares every table's rows (`scripts/check_backup_restore.py`).
 
 ## Downgrading
 

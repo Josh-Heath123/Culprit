@@ -35,9 +35,12 @@ RUN npm run build
 #
 # From a committed module graph (F44-093, Phase 44 batch 4): caddy/ holds
 # the go.mod, go.sum and main.go that `xcaddy build v2.11.7` (xcaddy
-# v0.4.7) generated once, with --replace golang.org/x/net@v0.62.0 (it fixes
-# CVE-2026-78661, x/net/html, HIGH) and go-jose/v4@v4.1.6, both still behind
-# their CVE fixes in what v2.11.7 asks for. Go asks the checksum database
+# v0.4.7) generated once, since moved to v2.11.9 by Dependabot (Q51), with
+# --replace golang.org/x/net@v0.62.0 (it fixes CVE-2026-78661, x/net/html,
+# HIGH), still behind its fix in what v2.11.9 asks for. go-jose/v4's pin
+# was dropped when v2.11.9 asked for its v4.1.6 itself; a replace that does
+# not raise the graph's own choice fails scripts/tests/test_caddy_build.py.
+# Go asks the checksum database
 # only for a module missing from go.sum, and -mod=readonly makes a missing
 # entry fail the build rather than fetch one, so an outage of
 # sum.golang.org no longer fails this build; the module proxy is still
@@ -49,6 +52,11 @@ WORKDIR /src/caddy
 COPY caddy/go.mod caddy/go.sum caddy/main.go ./
 RUN CGO_ENABLED=0 go build -mod=readonly -o /usr/bin/caddy \
       -ldflags "-w -s" -trimpath -tags nobadger,nomysql,nopgx .
+# Caddy runs as a user other than root in the final stage (F44-088), and
+# keeps ports 80 and 443 through this file capability, set here so the
+# final image carries no setcap; COPY --from keeps it. (Docker itself lets
+# any user bind a low port inside a container; another runtime may not.)
+RUN apk add --no-cache libcap && setcap cap_net_bind_service=+ep /usr/bin/caddy
 
 FROM caddy:2-alpine
 # c-ares/curl/libcurl in the published caddy:2-alpine image lag Alpine's
@@ -60,3 +68,10 @@ RUN apk update && apk upgrade --no-cache
 COPY --from=caddy /usr/bin/caddy /usr/bin/caddy
 COPY --from=build /app/dist /srv
 COPY Caddyfile /etc/caddy/Caddyfile
+# Not root (F44-088): Caddy writes only its certificates and autosaved
+# config, under /data and /config (XDG_DATA_HOME, XDG_CONFIG_HOME), which
+# become this user's. A volume made before this keeps root's ownership:
+# docs/UPGRADING.md.
+RUN addgroup -S caddy && adduser -S -D -H -G caddy caddy \
+    && chown -R caddy:caddy /data /config
+USER caddy

@@ -261,12 +261,16 @@ the exceptions on record are argued there.
 
 Prerequisites: [Go 1.27+](https://go.dev/dl/), [`just`](https://github.com/casey/just),
 [`uv`](https://docs.astral.sh/uv/) and [Node.js 22](https://nodejs.org/) — `uv`
-and Node run the Python and Node extractors.
+and Node run the Python and Node extractors. On Windows, every `just` recipe
+needs [Git Bash](https://git-scm.com/downloads/win) (it comes with Git for
+Windows): the justfile runs its recipes in `bash`, so run the commands below
+from Git Bash, not PowerShell or `cmd`. The binary it builds is
+`cli/bin/culprit.exe` there, which PowerShell and an MCP client can launch.
 
 ```bash
 git clone https://github.com/Josh-Heath123/Culprit.git culprit
 cd culprit
-just cli-build                       # -> cli/bin/culprit
+just cli-build                       # -> cli/bin/culprit (culprit.exe on Windows)
 (cd extractors/node && npm ci)       # the Node extractor's one dependency
 export PATH="$PWD/cli/bin:$PATH"
 ```
@@ -965,8 +969,8 @@ notice says so.
 | `just test` | everything below that needs no cluster: the api, worker and MCP server suites (with the repository's own scripts and the shared model's conformance tests), `go test` across the CLI, and both extractors. Needs Docker for Postgres |
 | `just cli-test` | every Go package: extraction, the comparator, severity, every report format, capture, all 18 probes, and the eval suites in `cli/testdata/faults` and `cli/testdata/envdiff`, which assert the exact divergence set with zero false positives |
 | `just extractors-test` | the Python and Node extractors |
-| `just self-check` | `culprit check` on this repository, failing on `degrades`: **no divergences, 1,932 facts across 798 subjects**, 9 gaps listed, and the dashboard's first load within its 200,000-byte gzip budget (run `just frontend-build` first, or the budget is "Not checked") |
-| `just self-check-coverage` | the 700 subjects only one source describes — places where a mistake would go uncaught |
+| `just self-check` | `culprit check` on this repository, failing on `degrades`: **no divergences, 1,941 facts across 801 subjects**, 9 gaps listed, and the dashboard's first load within its 200,000-byte gzip budget (run `just frontend-build` first, or the budget is "Not checked") |
+| `just self-check-coverage` | the 702 subjects only one source describes — places where a mistake would go uncaught |
 | `just cli-test-docker`, `just cli-test-kind` | environment capture against real Compose projects and a kind cluster |
 | `just check-migration-round-trip` | every migration upgrades, downgrades and upgrades again against a real database with rows in it |
 | `just lint`, `just typecheck`, `just lint-imports` | ruff and `gofmt`/`go vet`, pyright, and the import contracts that keep the deterministic packages away from any LLM client |

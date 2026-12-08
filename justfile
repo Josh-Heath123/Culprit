@@ -115,6 +115,11 @@ check-scan-coverage:
 check-migration-round-trip:
     uv run --project api python scripts/check_migration_round_trip.py
 
+# A backup taken and restored as docs/UPGRADING.md says, every table's rows
+# compared (F44-017). Needs Docker; two Postgres containers, removed after.
+check-backup-restore:
+    uv run --project api python scripts/check_backup_restore.py
+
 
 # --- The culprit CLI and the extractors (Phase 28) --------------------
 #
@@ -125,8 +130,10 @@ check-migration-round-trip:
 # dependency: the Go binding needs cgo, which would undo exactly this.
 
 # Build the culprit binary for this machine into cli/bin/
+# The output is culprit.exe on Windows (go env GOEXE) and culprit elsewhere
+# (F44-016): PowerShell and MCP clients look for culprit.exe.
 cli-build:
-    cd cli && CGO_ENABLED=0 go build -trimpath -ldflags "-s -w -X main.Version=$(cat ../VERSION)" -o bin/culprit ./cmd/culprit
+    cd cli && CGO_ENABLED=0 go build -trimpath -ldflags "-s -w -X main.Version=$(cat ../VERSION)" -o bin/culprit$(go env GOEXE) ./cmd/culprit
 
 # Regenerate api/app/readings/catalogue.json — the API's copy of the probe
 # catalogue, which `GET /probes` serves — from the binary's own. Never edit
@@ -438,6 +445,9 @@ quickstart:
         # regenerated (F44-009). Same container and --user as above.
         MSYS_NO_PATHCONV=1 docker run --rm --user "$(id -u):$(id -g)" -e HOME=/tmp -v "$(pwd):/repo" -w /repo python:3.12-slim python scripts/bootstrap_env.py --backfill
     fi
+    # The api image's GET /health names the commit it was built from
+    # (F44-069): this checkout's, or "unknown" outside a git checkout.
+    export CULPRIT_COMMIT="$(git rev-parse HEAD 2>/dev/null || true)"
     COMPOSE=(docker compose -f infra/docker-compose.quickstart.yml --env-file infra/.env.prod)
     # The frontend image needs src/lib/api-types.generated.ts, which is
     # gitignored and generated from the api's OpenAPI schema. CI generates
@@ -609,7 +619,9 @@ quickstart:
     api_container=$("${COMPOSE[@]}" ps -q api)
     network=$(docker inspect -f '{{{{range $name, $_ := .NetworkSettings.Networks}}{{{{$name}}{{{{end}}' "$api_container")
     project_token=$(grep -E '^CULPRIT_PROJECT_TOKEN=' infra/.env.prod | cut -d= -f2-)
-    TOKEN="$project_token" docker run --rm -i --network "$network" -e TOKEN curlimages/curl:latest \
+    # Pinned by tag and digest (F44-092), and moved by hand: Dependabot reads
+    # no image named in a justfile. docs/LIMITS.md.
+    TOKEN="$project_token" docker run --rm -i --network "$network" -e TOKEN curlimages/curl:8.23.0@sha256:3fb7e13e5d179a845c97d78204f3f1064d1907037f26a3ebf91710571151fd93 \
         sh -c 'curl -sS -f -X POST http://api:8000/investigations -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" --data-binary @- >/dev/null' \
         < "$investigation"
     investigation_id=$(grep -o '"inv-[0-9a-f]*"' "$investigation" | head -1 | tr -d '"')

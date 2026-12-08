@@ -256,6 +256,34 @@ func TestACatchAllSuppressionIsRefused(t *testing.T) {
 	}
 }
 
+// TestAnInvariantNamesOneSubject — Q53 (batch 5's review). An invariant
+// becomes an INTENT fact whose subject is the text written, and no fact's
+// subject is ever `http:orders-api/*`, so a pattern was accepted and then
+// compared against nothing: a silent "clean". It is refused when the
+// manifest is read, and saying why.
+func TestAnInvariantNamesOneSubject(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "culprit.yaml")
+	body := "components:\n  - name: orders-api\n" +
+		"invariants:\n  - subject: \"http:orders-api/*\"\n    predicate: exists\n" +
+		"    why: every route must keep existing\n"
+	if err := os.WriteFile(path, []byte(body), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	_, err := LoadManifest(path)
+	if err == nil {
+		t.Fatal("an invariant naming a pattern was accepted, and would check nothing")
+	}
+	for _, want := range []string{"invariants[0]", "http:orders-api/*", "an invariant names one subject"} {
+		if !strings.Contains(err.Error(), want) {
+			t.Errorf("the refusal does not say %q: %v", want, err)
+		}
+	}
+	// A pattern stays a reviewable decision for a suppression.
+	if err := checkSubject("suppress[0]", "http:orders-api/*"); err != nil {
+		t.Errorf("a suppression's pattern was refused: %v", err)
+	}
+}
+
 // Phase 32.1: every culprit.yaml this repository ships loads under the
 // closed connection-kind set. The root one said `queue` for Redis until
 // this phase; nothing caught it, because only `just intent` read it and

@@ -27,8 +27,19 @@
 
 name: culprit
 
+# Every service's logs rotate (F44-071, Phase 44 batch 6a): Docker's
+# default json-file driver otherwise keeps a container's whole output for as
+# long as the container exists. 3 files of 10 MB each, per container.
+# scripts/tests/test_compose_logging.py holds every compose file to it.
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
 services:
   postgres:
+    logging: *logging
     image: timescale/timescaledb-ha:pg16
     restart: unless-stopped
     env_file: .env.prod
@@ -45,6 +56,7 @@ services:
       retries: 10
 
   redis:
+    logging: *logging
     image: redis:7-alpine
     restart: unless-stopped
     volumes:
@@ -60,6 +72,7 @@ services:
   # frontend/Caddy container reverse-proxies to it over the compose
   # network (service name "api" resolves via Docker's internal DNS).
   api:
+    logging: *logging
     image: ${IMAGE_REGISTRY:-ghcr.io/josh-heath123/culprit}/api:${IMAGE_TAG:-latest}
     command: uvicorn app.main:app --host 0.0.0.0 --port 8000
     restart: unless-stopped
@@ -88,6 +101,7 @@ services:
         condition: service_healthy
 
   ingest-gateway:
+    logging: *logging
     image: ${IMAGE_REGISTRY:-ghcr.io/josh-heath123/culprit}/api:${IMAGE_TAG:-latest}
     command: uvicorn app.ingest_gateway.main:app --host 0.0.0.0 --port 8010
     restart: unless-stopped
@@ -97,6 +111,7 @@ services:
         condition: service_healthy
 
   worker:
+    logging: *logging
     image: ${IMAGE_REGISTRY:-ghcr.io/josh-heath123/culprit}/worker:${IMAGE_TAG:-latest}
     restart: unless-stopped
     env_file: .env.prod
@@ -115,6 +130,7 @@ services:
   # Reverse proxy + TLS (automatic Let's Encrypt via $DOMAIN) + the
   # frontend's static build, all in one container — see frontend/Caddyfile.
   frontend:
+    logging: *logging
     image: ${IMAGE_REGISTRY:-ghcr.io/josh-heath123/culprit}/frontend:${IMAGE_TAG:-latest}
     restart: unless-stopped
     env_file: .env.prod
@@ -152,6 +168,7 @@ services:
   # without the Docker socket: mounting that would give a capture tool root
   # on the host, for a job that needs none of it.
   culprit-agent:
+    logging: *logging
     image: ${IMAGE_REGISTRY:-ghcr.io/josh-heath123/culprit}/cli:${IMAGE_TAG:-latest}
     profiles: ["agent"]
     restart: "no"

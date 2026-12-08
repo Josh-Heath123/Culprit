@@ -4,6 +4,8 @@
 package main
 
 import (
+	"fmt"
+	"runtime/debug"
 	"strings"
 	"text/template"
 
@@ -18,7 +20,7 @@ func newVersionCommand() *cobra.Command {
 	return &cobra.Command{
 		Use:   "version",
 		Short: "Print this binary's version",
-		Long:  "Prints what culprit --version prints: the version stamped into this build, or dev.",
+		Long:  "Prints what culprit --version prints: the version stamped into this build, or dev, and the commit it was built from with whether that tree was clean.",
 		Args:  cobra.NoArgs,
 		RunE: func(command *cobra.Command, _ []string) error {
 			root := command.Root()
@@ -82,4 +84,40 @@ func withExamples(root *cobra.Command) {
 		}
 	}
 	walk(root)
+}
+
+// describeVersion is what --version prints after "culprit version": the
+// stamped version, then the commit and whether the tree was clean, from the
+// build information Go records when it builds inside a git checkout
+// (F44-069). A build with none (a test binary, a tree without .git, or
+// -buildvcs=false) says so rather than guess.
+func describeVersion(version string, settings []debug.BuildSetting) string {
+	revision, modified := "", ""
+	for _, setting := range settings {
+		switch setting.Key {
+		case "vcs.revision":
+			revision = setting.Value
+		case "vcs.modified":
+			modified = setting.Value
+		}
+	}
+	if revision == "" {
+		return version + " (commit unknown: built without version control information)"
+	}
+	if len(revision) > 12 {
+		revision = revision[:12]
+	}
+	tree := "clean tree"
+	if modified == "true" {
+		tree = "uncommitted changes"
+	}
+	return fmt.Sprintf("%s (commit %s, %s)", version, revision, tree)
+}
+
+func versionString() string {
+	info, ok := debug.ReadBuildInfo()
+	if !ok {
+		return describeVersion(Version, nil)
+	}
+	return describeVersion(Version, info.Settings)
 }

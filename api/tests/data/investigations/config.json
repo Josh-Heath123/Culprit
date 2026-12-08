@@ -219,7 +219,7 @@
       },
       "verified": {
         "holds": false,
-        "reason": "no fix has been applied and checked: Culprit cannot yet re-run an investigation after a change"
+        "reason": "no change has been verified against this investigation"
       }
     },
     "remediation": "Set PAYMENTS_PROVIDER_KEY for payments-service.",

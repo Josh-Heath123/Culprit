@@ -24,8 +24,19 @@
 # plane is on the host.
 name: culprit-agent
 
+# Every service's logs rotate (F44-071, Phase 44 batch 6a): Docker's
+# default json-file driver otherwise keeps a container's whole output for as
+# long as the container exists. 3 files of 10 MB each, per container.
+# scripts/tests/test_compose_logging.py holds every compose file to it.
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
 services:
   agent:
+    logging: *logging
     image: ${CULPRIT_AGENT_IMAGE:-ghcr.io/josh-heath123/culprit/cli:latest}
     command: ["agent", "--config", "/etc/culprit/agent.yaml", "--audit", "/var/lib/culprit/audit.log"]
     user: "65532:65532"
