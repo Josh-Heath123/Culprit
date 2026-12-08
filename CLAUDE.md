@@ -12,8 +12,8 @@ the phase ledger; §5 the last run report. This file describes the repository;
 the handoff describes where the work is. If they disagree, the handoff wins.
 
 - **Current phase:** 44, batch 6b (documentation and the runbook) — on
-  branch `phase-44-b6b`, from `9f91380`; not started. Brief: the
-  field-readiness plan's §6.
+  branch `phase-44-b6b`, from `9f91380`; awaiting decision (Q57), PR #91
+  a draft. Brief: the field-readiness plan's §6.
 - **Plan of record:** `docs/FIELD_READINESS_PLAN.md` (Phase 44), after
   `docs/DELIVERY_PLAN.md` (40–43), `docs/PERFORMANCE_PLAN.md` (36–39) and
   `docs/DIAGNOSTIC_PLAN.md` (26–35). Read `DIAGNOSTIC_PLAN.md` §1 (D1–D8)
