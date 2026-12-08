@@ -185,7 +185,7 @@ The full account, with the architecture diagrams, is in
   accuracy block below and the hero's figure are rendered from the fault
   library's results, and a test fails when either is stale.
 - **Culprit checks itself.** `just self-check` runs `culprit check` on this
-  repository: **no divergences, 1,932 facts across 798 subjects**, 9 gaps
+  repository: **no divergences, 1,941 facts across 801 subjects**, 9 gaps
   listed.
 
 <!-- accuracy:begin -->

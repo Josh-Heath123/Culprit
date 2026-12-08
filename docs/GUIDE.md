@@ -969,7 +969,7 @@ notice says so.
 | `just test` | everything below that needs no cluster: the api, worker and MCP server suites (with the repository's own scripts and the shared model's conformance tests), `go test` across the CLI, and both extractors. Needs Docker for Postgres |
 | `just cli-test` | every Go package: extraction, the comparator, severity, every report format, capture, all 18 probes, and the eval suites in `cli/testdata/faults` and `cli/testdata/envdiff`, which assert the exact divergence set with zero false positives |
 | `just extractors-test` | the Python and Node extractors |
-| `just self-check` | `culprit check` on this repository, failing on `degrades`: **no divergences, 1,932 facts across 798 subjects**, 9 gaps listed, and the dashboard's first load within its 200,000-byte gzip budget (run `just frontend-build` first, or the budget is "Not checked") |
+| `just self-check` | `culprit check` on this repository, failing on `degrades`: **no divergences, 1,941 facts across 801 subjects**, 9 gaps listed, and the dashboard's first load within its 200,000-byte gzip budget (run `just frontend-build` first, or the budget is "Not checked") |
 | `just self-check-coverage` | the 700 subjects only one source describes — places where a mistake would go uncaught |
 | `just cli-test-docker`, `just cli-test-kind` | environment capture against real Compose projects and a kind cluster |
 | `just check-migration-round-trip` | every migration upgrades, downgrades and upgrades again against a real database with rows in it |
