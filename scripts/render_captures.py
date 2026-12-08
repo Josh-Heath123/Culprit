@@ -430,7 +430,9 @@ def check(captures: dict[str, list[str]]) -> int:
         stale.append(name)
         print(f"docs/captures/{name}.svg is not what this run renders:", file=sys.stderr)
         old = shown_lines(committed.read_text(encoding="utf-8")) if committed.is_file() else []
-        for line in difflib.unified_diff(old, lines, "committed", "this run", lineterm="", n=0):
+        for line in difflib.unified_diff(
+            old, [clip(line) for line in lines], "committed", "this run", lineterm="", n=0
+        ):
             print(f"  {line}", file=sys.stderr)
     if stale:
         print("Run `just readme-captures` and commit the result.", file=sys.stderr)
