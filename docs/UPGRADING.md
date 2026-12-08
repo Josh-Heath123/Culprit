@@ -556,12 +556,9 @@ password hashes, so keep the file as you keep `infra/.env.prod`. It reads
 fails leaves `<name>.partial`, never a file that looks like a backup.
 
 On a VM the deploy job set up, the files are flat in `~/culprit` and the
-scripts in `~/culprit/scripts/` (Q54), so name them:
-
-```bash
-cd ~/culprit
-scripts/backup.sh --compose-file docker-compose.prod.yml --env-file .env.prod
-```
+scripts in `~/culprit/scripts/` (Q54), so name them: from `~/culprit`, run
+`scripts/backup.sh --compose-file docker-compose.prod.yml --env-file
+.env.prod`. The block above is the one CI runs as written.
 
 Everything is dumped, which is simpler than choosing and cheap at this
 project's scale. If you ever restore, these are what nothing else can give
