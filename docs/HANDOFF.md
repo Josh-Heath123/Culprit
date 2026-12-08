@@ -64,7 +64,7 @@ wrong architectural turn gets caught before it is built on.
 | | |
 |---|---|
 | Plan of record | `docs/FIELD_READINESS_PLAN.md` (Phase 44), from 2026-11-21: the audit and optimisation of the whole application before the first field trial. `docs/DELIVERY_PLAN.md` (40–43), `docs/PERFORMANCE_PLAN.md` (36–39) and `docs/DIAGNOSTIC_PLAN.md` (26–35) are complete; D1–D8, the standing invariants and P1–P8 still bind. |
-| Current phase | **44, batch 6a — a safe first run** — `not started`. Brief: `docs/FIELD_READINESS_PLAN.md` §6, "Batch 6a — a safe first run", under §2's rules: step 0 (CI/CD started by hand on `main`, whose push run never started; then the open Dependabot pull requests, #81 under Q51), Q53, the MCP bound to the byte, Windows, backup and restore, versions, bounded logs, F44-085, -086, -088 and -092, the stale e2e seeds. |
+| Current phase | **44, batch 6a — a safe first run** — `complete, awaiting review`. Every decision done, each red first; CI green on the merge result (§5). PR #90, ready for review. Q54 to Q56 raised, none blocking. |
 | Previous phase | **44, batch 5 — the interface — merged as `6648538` (PR #89) and signed off 2026-12-07, subject to batch 6a's step 0.** Runs 47875088877 (the merge result) and 47878494110 (the report) green on every job; `main`'s push run 47899982749 did not start (GitHub, not the code); Q51 to Q53 ruled; F44-096 to F44-129 in the register. Recorded in `FIELD_READINESS_PLAN.md` §6, "Review of batch 5". |
 | Deploy | **Paused, 2026-11-05 — Joshua's decision.** `culprit-vm` is taken offline: it had served an unpatched, pre-Phase-14 API publicly since August. From Phase 32.2, `deploy` runs only when started by hand. Phase 33 builds against a local control plane; "deploy must be green by Phase 33" (2026-09-12) is superseded (`DIAGNOSTIC_PLAN.md`, Phase 33, "Added 2026-11-05"). |
 | Branch | `phase-44-b6a`, to be cut from `origin/main` = `6648538`. Its first commit is the review, signed: `git apply ../phase-44-b6a-review.patch`, then `git commit -F ../phase-44-b6a-review.txt` (`docs/FIELD_READINESS_PLAN.md`, `docs/HANDOFF.md`, `CLAUDE.md`). Scratch work goes to `../audit-44/`, never into the repository. Open a draft pull request and mark it ready when the run report is committed; if the run stops on a question, it stays a draft. Run `just lint`, the full typecheck and the self-check before every push, and the local gates one at a time, in the foreground. Do not stage `shared/uv.lock`. Do not run the fault library locally. |
@@ -79,7 +79,9 @@ is never reused.
 
 | # | Question | Raised | Blocks |
 |---|---|---|---|
-| — | None open. Q51 to Q53 are ruled in `FIELD_READINESS_PLAN.md` §6, "Review of batch 5". The next question is Q54. | | |
+| Q54 | The deploy job copies neither `scripts/backup.sh` nor `scripts/restore.sh` to the VM, so the documented backup is not on the host it is for (INSTALL says so). Should deploy copy them, or INSTALL tell the operator to? | 2026-12-08, batch 6a, decision 5 | Nothing now (deploy is paused); the hosted VM's first upgrade. |
+| Q55 | `GET /health` gives the version and commit without a credential, through Caddy at `/api/health`, as F44-069 asked. A version tells an attacker which advisories apply. Keep it public, or move the commit behind authentication? | 2026-12-08, batch 6a, decision 6 | Nothing. |
+| Q56 | `test_compose_logging.py` and `test_compose_ports.py` leave out two compose files under `cli/testdata/` that culprit reads as input and nothing runs, with that reason named in the test. Is that exclusion right, or should a fixture also carry bounded logs? | 2026-12-08, batch 6a, decision 7 | Nothing. |
 
 ---
 
@@ -138,7 +140,7 @@ Status values: `not started` · `in progress` · `gates red` · `awaiting decisi
 | 44, batch 3 | Reliable under strain | **complete** (PR #74, `028ace7`) | **Signed off 2026-11-26** (architecture session): run 45774432693 (the merge result) green on every job, read from GitHub; Q49 ruled mid-run; six mutations of its own red. `main`'s push run 45800399101: green on every job, `publish` starting after `gate` (F44-008's proof). Recorded in `FIELD_READINESS_PLAN.md` §6. |
 | 44, batch 4 | Gates that are gates | **complete** (PR #80, `d88008d`) | **Signed off 2026-12-07** (architecture session): runs 47825745104 (the merge result) and 47828621932 (the report) green on every job, read from GitHub; every commit Verified; the run's mutations confirmed and eleven of its own, nine red and two surviving (F44-094, F44-095, to batch 5); Q50 ruled. `main`'s push run 47848080121: green on every job, `publish` after `gate`. Recorded in `FIELD_READINESS_PLAN.md` §6. |
 | 44, batch 5 | The interface | **complete** (PR #89, `6648538`) | **Signed off 2026-12-07** (architecture session), subject to batch 6a's step 0: runs 47875088877 (the merge result) and 47878494110 (the report) green on every job; every commit Verified; four mutations of its own red and one survivor (F44-129); `main`'s push run 47899982749 did not start (GitHub's, attributed). Q51 to Q53 ruled. Recorded in `FIELD_READINESS_PLAN.md` §6. |
-| 44, batch 6a | A safe first run | not started | **Brief (2026-12-07):** `docs/FIELD_READINESS_PLAN.md` §6, "Batch 6a — a safe first run": step 0 with `main`'s run started by hand and the Dependabot pull requests; Q53; F44-129, -016, -017, -072, -069, -071, -085, -086, -088, -092 and -099. Branch `phase-44-b6a` from `origin/main` = `6648538`; its first commit is the review (`../phase-44-b6a-review.patch`, message `../phase-44-b6a-review.txt`). Open a draft pull request and mark it ready when the run report is committed. Replace §5 with this run's report. Do not stage `shared/uv.lock`. |
+| 44, batch 6a | A safe first run | **complete, awaiting review** (PR #90) | Run 2026-12-07 to 08: step 0 (main's run 47916850353 started by hand, green; #81 merged under Q51); decisions 2 to 9, one commit each, every new test or gate red first; the fault library unchanged; CI green on the merge result (§5). Q54 to Q56 raised, none blocking. |
 
 **Standing task, not a phase — new advisories should be found on `main`, not
 mid-phase.** *(Folded into Phase 32.2, 2026-11-05.)* Three times now — OpenSSL in September, then PyJWT, certifi and
@@ -170,251 +172,171 @@ Claude Code overwrites this section at the end of every `/next`. Earlier
 reports are in `git log -p docs/HANDOFF.md`.
 
 ```
-Phase:        44, batch 5 — the interface (FIELD_READINESS_PLAN.md §6)
-Branch:       phase-44-b5, cut from origin/main = d88008d. 5b6cbc4 the review
-              (../phase-44-b5-review.patch, .txt; git apply --check clean;
-              signed, %G? = G), then step 0's merges and one commit per
-              decision. PR #89, a draft until this report is committed.
-Run:          2026-12-07, by the owner's instruction (the brief).
-Status:       EVERY DECISION DONE; one Dependabot bump left out and raised
-              (Q51). Each new test or gate shown red first by the case its
-              decision names. The dashboard unchanged: the screens were
-              rendered, judged and recorded (33 findings, F44-096 to
-              F44-128). The fault library's results.json unchanged (run
-              47860603935: "The committed results are this run's" success in
-              all four shards); not run locally. No migration. Nothing
+Phase:        44, batch 6a — a safe first run (FIELD_READINESS_PLAN.md §6)
+Branch:       phase-44-b6a, cut from origin/main = 6648538. 6418485 the review
+              (../phase-44-b6a-review.patch, .txt; git apply --check clean;
+              signed), then step 0's merge and one commit per decision.
+              PR #90, a draft until this report is committed.
+Run:          2026-12-07 to 2026-12-08, by the owner's instruction (the brief).
+Status:       EVERY DECISION DONE. Each new test or gate shown red first by
+              the case its decision names. The dashboard's code and look
+              unchanged (decision 9 changes test data only). The fault
+              library's results.json unchanged ("The committed results are
+              this run's" success in all four shards of every CI run); not run
+              locally. No migration, no new dependency beyond step 0. Nothing
               published, released or deployed; the ruleset untouched;
               shared/uv.lock never staged. Every commit signed (G).
 
 STEP 0
-  Main's push run 47848080121 on d88008d: success; gate ended 15:15:06,
-  every publish started 15:15:09.
-  Dependabot, merged one at a time, signed, with the suites each touches:
-    #78 c4936cd (mcp_server filelock): mcp suite 21 passed.
-    #79 ee9f599 (worker filelock): worker suite 105 passed.
-    #76 6771618 (react-router): npm ci, 22 tests, build and lint.
-    #82 a090702 (github-actions group, 5 updates; supersedes #77):
-        scripts 833 passed, 6 skipped.
-    #83 e3140fd (otel/sdk/log 0.22.0 -> 1.47.0, all otel to 1.47.0):
-        test_caddy_build 4 passed; amd64 and arm64 read-only builds.
-    #84 acee50b (chi 5.4.0): go.sum conflict resolved by go mod tidy on
-        the merged go.mod; tidy left go.mod as merged, and the chi
-        checksums are Dependabot's.
-    #85 3b03f73, #87 4b39a60: subsumed by #83 (merge tree = HEAD).
-    #86 d236718 (cross-spawn); #88 49c1051 (minimatch, shadcn): lock
-        regenerated by npm install from HEAD's; the result is exactly
-        #76 ∪ #86 ∪ #88, version and integrity per package.
-    #81 (caddy 2.11.7 -> 2.11.9) LEFT OUT: it turns
-        test_caddy_build::test_the_graph_is_caddy_with_the_ruled_pins red
-        (it pins v2.11.7 and its go.sum line). Its merge was undone
-        locally, never pushed. Q51.
-  /ci before decision 2: run 47860603935 on 49c1051 (the merge result;
-  origin/main already in the branch): 20 success, 3 skipped (publish,
-  build / publish, deploy); PR #89 26 pass, 3 skipping; the five alert
-  queries empty.
+  Main's push run on 6648538 never started (a GitHub startup failure).
+  Started by hand: gh workflow run ci-cd.yml --ref main, deploy and screens
+  false: run 47916850353, success on every job; publish, build / publish,
+  deploy and screens skipped.
+  Dependabot: #81 (Caddy 2.11.7 -> 2.11.9) merged as 8c4ec2d under Q51.
+    go.sum conflicted on otel only; main's 1.47 lines kept. go mod verify
+    and go mod tidy -diff clean. go-jose's replace removed (2.11.9's graph
+    chooses a version at or above it); x/net's stays (v0.62.0 over the
+    graph's v0.60.0).
+    The pin test became test_the_graph_is_caddy_and_its_standard_modules:
+    module caddy, Caddy at whatever go.mod requires with go.sum holding it,
+    main.go importing exactly time/tzdata, caddy/cmd, modules/standard.
+    New: test_every_replace_raises_a_version_the_graph_would_choose.
+    Red: the old test on the merge; the new one with go-jose's replace
+    still in; a v2.11.8 mutation. The read-only build reports v2.11.9.
+    No other Dependabot pull request was open.
+  /ci before decision 2: run 47918270148 on 8c4ec2d (the merge result;
+  origin/main = 6648538): 20 success, 4 skipped; PR #90 26 pass, 4
+  skipping; the five alert queries empty; fault library unchanged.
 
-DECISIONS (red logs and mutations in ../audit-44/b5/)
-2 1a00812, d1672f1, 8cd92f1, f137044, 30c942b  The screens job.
-  - Started by hand only: ci-cd.yml input `screens` and a `screens` job,
-    `if: github.event_name == 'workflow_dispatch' && inputs.screens`;
-    publish and deploy carry `&& !inputs.screens`. Shown from the
-    workflow before any run (test_ci_workflow.py evaluates every
-    condition for every hand-started run): red with no job, then red
-    with the job and publish unguarded ("publish runs on a run started
-    for the screens"). Every screens run: publish, build / publish and
-    deploy skipped.
-  - frontend/screens/screens.spec.ts: every route in src/routes/ at 390,
-    768 and 1440 px; populated, empty, error, loading and overflowing
-    (states made in the browser on /api/, never /api/auth/); the login's
-    error from a wrong password; console errors, horizontal overflow and
-    text below WCAG AA recorded in manifest.json. The incident and
-    incident-postmortem routes are UNTESTED: the e2e stack holds no
-    incident (the incident tables are read-only history).
-  - The first run (47863697466) passed, and its review found it worthless
-    for every state but populated: 186 screenshots, 42 distinct, every
-    synthetic state a byte copy of the populated one (F44-096). go()
-    moves without a page load, so the dashboard's query cache answered
-    every state. The fix is the harness's, not the dashboard's:
-      8cd92f1 adds the check alone; run 47869386939 RED on it, naming 24
-        states that answered none of the page's requests.
-      f137044 each state from a fresh page load and sign-in (5 in all,
-        within the API's 10 a minute). Run 47871404209: 138 distinct
-        pictures; the check named one state, settings-agents--loading,
-        whose picture is drawn (skeletons) — it reused a request an
-        earlier page made, still held.
-      30c942b a state fails only if it answered nothing AND its picture is
-        the populated one at every width; all 24 of the red run met both.
-        The 36 pictures still equal to populated are recorded
-        (samePictureAsPopulated) and are honest: not-found and
-        postmortem-new ask nothing; incidents and agents are empty already.
-    The artifact of record: `screens` of run 47875067592 on 30c942b
-    (success; publish, build / publish and deploy skipped): 187 files, 138
-    distinct pictures, 36 equal to populated (all honest), overflow as
-    below, nothing below AA by the in-page computation. The drawn states
-    were judged on run 47871404209's artifact, the same capture (the same
-    138 distinct, the same 36, the same overflow figures); the populated
-    pictures on run 47863697466's, which were drawn.
-3 5f2000a  F44-094, F44-095. Red: the voyageai plant in app.narrate kept
-  all eight contracts; a net/rpc plant passed the old commands test.
-  Both now fail (../audit-44/b5/d3/).
-4 3fddf58  Exit codes: 0 clean, 1 a result to stop on, 2 could not run, 3
-  nothing checked. One table (exitcodes.go) states every command's codes
-  in its help, held by a test over every runnable command. Red: d4-red.log.
-5 bfd50b5  Help (F44-032, -033, -073). Red: d5-red.log (four commands
-  unnamed and DIAGNOSTIC_PLAN.md in the root help; `version` unknown;
-  three backticked usages; no examples; no http: target). Mutation:
-  restoring diagnose --state-dir's backtick turns the flag test red.
-6 f9b7adf  probe -f (F44-034): its default was "culprit.yaml", which
-  resolveManifestPath takes as explicit, so it never searched upward. Test
-  first: from a subdirectory, exit 2 "cannot find the file"; now every -f
-  is one constant. d6-red.log.
-7 83a257b  Where errors send people (F44-074). docs/MANIFEST.md, every
-  field of the shared schema (64), held by test_manifest_reference.py (red
-  with no file). internal/docs: the user's documents by GitHub URL, each
-  held to exist. Eleven messages named a plan, a section, a phase or a
-  repository path; all gone (and the API's twin of one, and the
-  installer's last line). The literals test covers cmd/culprit AND
-  internal/ (the brief names cmd/culprit; internal/ builds the messages
-  the same user reads). Mutation: a plan name and a finding number added
-  to version's help: red. LIMITS says the links are main's.
-8 6b0d1d6  MCP (F44-075, -076). Both copies stay; each answer at most
-  40,000 bytes of JSON (--max-answer-bytes; <= 0 refused). Over it,
-  whole items from the end of the largest list first; "truncated": true;
-  shown, left_out, why, and how to narrow (check: fewer components, no
-  unverifiable; probe: fewer probes; the other four say they cannot be
-  narrowed: Q52). Tests at the bound and one item past it. One bug found
-  on the way (all lists emptied -> the stale uncut answer returned), its
-  test shown red on it. One test first passed vacuously on cobra's own
-  "unknown flag" text, and was tightened. GUIDE now says what answers
-  carry and names the tests that hold it: check_no_llm_imports.py over
-  every Go file in cli/, and every MCP call in mcp_test.go (text block
-  == structured answer).
-9 61251e6  verify with no readings (F44-091): "nothing to measure again:
-  investigation <id> recorded no readings ... run culprit diagnose again
-  where its probes can reach the system ... --from". Exit 2. Test first
-  (d9-red.log), on a real walk that records none (`diagnose api`).
+DECISIONS (one commit each; red evidence in ../audit-44/b6a/)
+  2. Q53 (1391451). validatePolicy refuses an invariant whose subject ends
+     in "*", naming the entry; exit 2 (VERIFIED on the binary). MANIFEST,
+     LIMITS and UPGRADING say so. Red: TestAnInvariantNamesOneSubject, "an
+     invariant naming a pattern was accepted, and would check nothing".
+  3. F44-129 (43568c7). TestEveryBoundIsHeldToTheByte sweeps over 1,000
+     bounds, from the smallest that can hold an answer to 50 past the
+     whole. bound.go unchanged: it holds. Red, by mutation at bound.go:106:
+     "over <= 1" -> "a bound of 543 bytes let through an answer of 544";
+     "over <= 200" -> 518 let through 571.
+  4. F44-016 (46956e6). cli-build writes bin/culprit$(go env GOEXE).
+     INSTALL, GUIDE and README say Windows needs Git Bash;
+     scripts/tests/test_cli_build.py holds both. Red: "cli-build writes
+     bin/culprit: on Windows that has no .exe", and "docs/INSTALL.md does
+     not say Windows needs Git Bash". The stale culprit.exe this fixes was
+     met in this run (decision 2's "before"). Launching from PowerShell is
+     UNTESTED: running PowerShell was refused here.
+  5. F44-017, -072 (5ef70f5 red, 665bd2e fix). New CI job backup-restore
+     (scripts/check_backup_restore.py, gate needs it): the prod compose's
+     Postgres as two projects; the original migrated and seeded (the round
+     trip's rows, readings and raw_events hypertables, a user); UPGRADING's
+     own bash blocks run as written; every table's count and md5 and all
+     369 grants compared. Red in CI, run 47923540521: "scripts/backup.sh:
+     Permission denied" (exit 126; it was never executable). Locally,
+     following the old prose (migrate first): psql exit 0 with 188 ERRORs
+     and 9 of 34 tables lost. Fixed: backup.sh dumps the roles first and is
+     executable; new scripts/restore.sh refuses a non-empty database, wraps
+     Timescale's pre/post restore, one transaction, ON_ERROR_STOP. Mutation
+     without the roles: red ("role "ingestion-writer" does not exist").
+     Green in CI, run 47927317988: "34 table(s), 30 row(s), 369 grant(s)".
+     UPGRADING's backup and restore rewritten with today's tables; INSTALL's
+     upgrade takes a backup first.
+  6. F44-069 (51f3635; e91b37b). `culprit --version` says "0.1.0 (commit
+     <12 hex>, clean tree)", "uncommitted changes", or "commit unknown:
+     built without version control information". GET /health gives
+     status, version (VERSION) and commit (CULPRIT_COMMIT, set at image
+     build from github.sha; "unknown" if unset). A new e2e step compares
+     the quickstart API's commit with git rev-parse HEAD. Red: "culprit
+     version dev"; /health 404. e91b37b: the self-check before the push
+     found CULPRIT_COMMIT read and not in api/.env.example (degrades); now
+     described.
+  7. F44-071 (53930b4). Every service in every compose file this repository
+     runs logs to json-file, 3 x 10 MB (an x-logging anchor per base file,
+     37 services in 6 files; the two overrides inherit it).
+     scripts/tests/test_compose_logging.py finds compose files by name. Red:
+     all 8 run files. LIMITS says what the control plane logs (stdout only;
+     the API's one line per request and what it holds) and where.
+  8. Four fixes (dd73dc9), each red first:
+     - F44-085: scripts/tests/test_compose_ports.py over every published
+       port; red on infra/docker-compose.yml's six (every interface); now
+       127.0.0.1. Exceptions, each with its reason in the test: the
+       frontend in prod (80, 443) and in the quickstart (the agent's
+       containers reach it through the bridge gateway).
+     - F44-086: CI's own keys checked first (workflows, justfile, conftest;
+       all >= 32 bytes). Then app/auth/config.py refuses a key under 32
+       bytes, by length, without echoing it. Red: "DID NOT RAISE" for the
+       24-byte placeholder and for 31 bytes. api suite 571 passed.
+     - F44-088: setcap cap_net_bind_service in the Caddy build stage (COPY
+       --from keeps it: shown on a probe image); the final stage runs as
+       user caddy, owning /data and /config. Red: "the final stage never
+       leaves root". The built image: uid 101, 200 on 80, 200 on 443 with
+       its certificates written as 101. A new e2e step shows it serving as
+       non-root in CI. UPGRADING gives the one chown a root-owned volume
+       from an earlier image needs: UNTESTED (the local Docker engine
+       stopped answering before that check; a volume experiment was also
+       refused by the permission classifier).
+     - F44-092: curlimages/curl:8.23.0@sha256:3fb7e13e... (the digest
+       latest pointed at). Red: "curlimages/curl:latest is not pinned by
+       digest". Dependabot reads no image in a justfile: LIMITS says it is
+       moved by hand. The password line stays (Q41).
+  9. F44-099 (41a4d99). The 8 seeds' "Culprit cannot yet re-run an
+     investigation after a change" replaced, byte for byte, by what
+     isolate.go writes: "no change has been verified against this
+     investigation". api/tests/test_investigation_seeds.py reads the
+     sentence from isolate.go. Red: all 8 seeds.
 
-EXIT CODES TODAY (from the code)
-  command                  0                      1                     2      3
-  intent                   ran                    —                     error  —
-  env capture              ran                    —                     error  0 facts captured
-  check                    clean                  findings >= --fail-on error  0 facts extracted
-  diff                     clean                  findings              error  both captures 0 facts
-  probe                    no fail                >= 1 fail             error  no pass or fail reading
-  diagnose                 complete               partial               error  —
-  verify                   verified               other verdict         error, no readings  —
-  agent verify             intact                 broken                unreadable  empty log
-  agent, init, pair, mcp, version, help, completion: 0 ran, 2 error.
-  cobra's usage errors: 2. No command fell outside the convention.
-
-THE SCREENS: FINDINGS (none fixed; the dashboard unchanged)
-  Judged against §4.7 by two review passes (populated; then every drawn
-  state), each finding with the screenshot that shows it. Spot-checked by
-  hand: F44-097, -098 (Verifications.tsx:159), -099 (its source), -116
-  (manifest), -117. The rest are the reviews' labels, not re-verified one
-  by one.
-  F44-096 S2 VERIFIED  the screens harness drew no synthetic state (first
-          run); fixed in the harness this batch (above).
-  F44-097 S3 VERIFIED  postmortem: the embedding library's raw exception
-          ("...pass it to the client (api_key=...)") shown, with a Retry
-          that cannot succeed; the list's "embedding failed" gives no
-          reason. postmortem--populated--*, postmortems--populated--*.
-  F44-098 S3 VERIFIED  literal backticks in the investigation's
-          Verification panel. investigation-*--populated--* (9).
-  F44-099 S3 VERIFIED  "Culprit cannot yet re-run an investigation"
-          beside a panel saying culprit verify does. The sentence is in
-          the e2e seeds only (api/tests/data/investigations/, stale; no
-          current code writes it): stale fixtures, not today's walk.
-          investigation-partial/boundary--populated--*.
-  F44-100 S3 VERIFIED  the root headline breaks mid-token at 390/768
-          ("order-service-" / ">inventory-service").
-  F44-101 S3 VERIFIED  the partial statement is colon-chained clauses.
-  F44-102 S4 VERIFIED  copy names "Settings → Agents"; the nav has no
-          Settings.
-  F44-103 S4 VERIFIED/RISK  lime in the logo (I2); display-size mono; a
-          violet "complete" badge.
-  F44-104 S4 VERIFIED  the fault tree comes last, >1,000 px down at
-          390/768; the symptom twice.
-  F44-105 S4 VERIFIED  narration's inline evidence chips break reading.
-  F44-106 S4 VERIFIED  "Reported by simulated."; the postmortem excerpt
-          is its template headings.
-  F44-107 S3 VERIFIED  services: ingest keys unheaded; classification
-          twice; wrapping differs per card at 390.
-  F44-108 S4 RISK      placeholders close to entered values.
-  F44-109 S4 RISK      disabled primary buttons give no reason, dim labels.
-  F44-110 S4 VERIFIED  create forms and badges built differently by page.
-  F44-111 S4 VERIFIED  incidents: an empty detail pane; a doubled border.
-  F44-112 S4 VERIFIED  the 404 page drops the navigation.
-  F44-113 S4 VERIFIED  the login card moves when its error appears; the
-          error is lower-case.
-  F44-114 S4 RISK      small muted text that looks below AA (the in-page
-          computation found none).
-  F44-115 S4 RISK      mono metadata lower-case, not letter-spaced (I3).
-  F44-116 S2 VERIFIED  investigation pages, overflowing: unbroken text
-          escapes its panels over the sidebar; 719/527/375 px overflow at
-          390/768/1440. investigation-*--overflowing--* (9).
-  F44-117 S2 VERIFIED  incidents says "0 incidents ... there are none"
-          while loading and beside "Couldn't load incidents."
-  F44-118 S2 VERIFIED  investigations, error: "No agent is paired" when
-          /api/agents failed. investigations--error--*.
-  F44-119 S2 VERIFIED  a missing postmortem is "Couldn't load" with Try
-          again and no way back. postmortem--empty--*.
-  F44-120 S3 VERIFIED  every error state prints "Internal Server Error"
-          and offers only Try again (7 routes x 3).
-  F44-121 S2 VERIFIED  postmortems, services, investigations push 390/768
-          off-screen (651, 526, 285, 160, 147 px).
-  F44-122 S3 VERIFIED  long lists unbounded: services 102,539 px tall at
-          390; postmortems no count (RISK: more than 20 dropped silently).
-  F44-123 S3 VERIFIED/RISK  services and users say nothing when empty;
-          services reports one of three failed calls.
-  F44-124 S3 VERIFIED  a missing investigation looks like an error.
-  F44-125 S4 RISK      narration items joined with no separator.
-  F44-126 S4 VERIFIED  the empty-state graticule crosses its text.
-  F44-127 S4 VERIFIED  postmortems' empty copy sends a user to Incidents.
-  F44-128 S4 VERIFIED  "invalid username or password", the API's wording.
-  What holds: plum, cream, violet for fills and selection, lime only on
-  the root and culprit marks; Inter and JetBrains Mono; skeletons on every
-  loading route but incidents; a contained error card on every data route,
-  never a stack trace or JSON; no text below AA by the in-page computation;
-  no script exception in any console. UNTESTED: motion, hover and focus
-  (stills); the incident routes (no incident); contrast beyond the
-  computation (opacity not folded in).
+FOUND ON THE WAY (raised in §3)
+  - Q54: the deploy job copies neither backup.sh nor restore.sh to the VM;
+    INSTALL says so. Deploy is paused.
+  - Q55: GET /health gives the version and commit without a credential,
+    through Caddy at /api/health (F44-069 asked for it there).
+  - Q56: test_compose_logging and test_compose_ports leave out two
+    cli/testdata compose files that culprit reads as input and nothing
+    runs. Named in the test with that reason.
 
 RISKS
-  - scripts/render_captures.py (run by hand) accepts exits 0 and 1 only; a
-    capture whose command now exits 3 would stop it.
-  - A third-party import into cmd/ that links net is not held (decision 3
-    holds the standard library only; cobra links net).
-  - MCP cuts are positional, not by meaning (LIMITS); the bound counts one
-    of the two copies.
-  - LIMITS' Q28-era line that unknown fields in a section are ignored was
-    wrong against the code (typed.go refuses them); marked superseded.
-  - The screens' "never drawn" rule changed once after a run (30c942b): it
-    is a rule of this batch, not an inherited gate, and the narrowed rule
-    still fails the red run's 24.
+  - A runtime that drops cap_net_bind_service (cap_drop: ALL, restricted
+    Kubernetes profiles) leaves Caddy unable to bind 80/443 (LIMITS).
+  - The JWT rule is by length: a long, guessable key passes.
+  - The curl pin goes stale silently; no scanner reads it.
+  - backup-restore proves the documented commands on Linux, against the
+    prod compose's Postgres; a backup from a stack upgraded mid-dump is not
+    covered.
+  - Log rotation loses the oldest lines past ~30 MB per container.
 
-LOCAL GATES before each push, one at a time, foreground: just lint 0;
-  typecheck 5 x 0 errors; self-check (just self-check) "No divergences.
-  1932 fact(s) compared across 798 subject(s)"; lint-imports 8 kept;
-  cli-lint 0; cmd/culprit and internal/... go test ok; scripts tests for
-  the workflow, the reference and the installer; api manifest tests 137
-  passed. The fault library was not run locally.
+LOCAL GATES before each push, one at a time, foreground: just lint 0; just
+  typecheck 0 and frontend tsc -b 0; self-check (just self-check) "No
+  divergences. 1939 fact(s) compared across 800 subject(s)"; scripts tests
+  858 passed, 6 skipped; api tests 571 passed; the decisions' own Go
+  tests ok. The fault library was not run locally.
 
 CI (/ci)
-  commit   30c942b4603a0202bb8b2085a8b31026c4605fb4
-  run      47875088877  https://github.com/Josh-Heath123/Culprit/actions/runs/47875088877
-  conclusion success: 20 jobs success (lint, typecheck, cli, test,
-  migration-round-trip, self-check, kind-capture, e2e (none), e2e (stub),
-  fault-library 1-4, build x5, narration-parity, gate); screens, publish,
-  build / publish and deploy skipped, as on every pull request. The
-  fault library's "The committed results are this run's": success in all
-  four shards.
-  PR #89 checks: 26 pass, 4 skipping (screens, publish, build / publish,
+  commit   abf1c9a9e8c2e019c22225776f7e82c0f26e474c
+  run      48017119422  https://github.com/Josh-Heath123/Culprit/actions/runs/48017119422
+  conclusion success: 21 jobs success (lint, typecheck, cli, test,
+  migration-round-trip, backup-restore, self-check, kind-capture, e2e
+  (none), e2e (stub), fault-library 1-4, build x5, narration-parity, gate);
+  screens, publish, build / publish and deploy skipped, as on every pull
+  request. The fault library's "The committed results are this run's":
+  success in all four shards.
+  New steps, read from the log: GET /api/health {"status":"ok",
+  "version":"0.1.0","commit":"e779515c..."}, the merge commit the job
+  checked out; Caddy uid 101, CapPrm and CapEff 0x400
+  (cap_net_bind_service only), GET / the dashboard's page; "Backup round
+  trip clean: 34 table(s), 30 row(s) and the grants."
+  PR #90 checks: 27 pass, 4 skipping (screens, publish, build / publish,
   deploy).
-  Alerts: none (code scanning by pr=89, refs/pull/89/merge and /head, and
+  Alerts: none (code scanning by pr=90, refs/pull/90/merge and /head, and
   on the repository; secret scanning: none).
-  Tested: the merge result. origin/main is d88008d, already in the
-  branch, so the branch's tree is the merge result's.
+  Tested: the merge result. origin/main is 6648538, already in the
+  branch.
+  Red runs on the way, each by this branch and fixed in its own commit:
+  47923540521 (decision 5: backup.sh not executable, and a hand-built
+  subject), 47936466931 (the new e2e steps asked 127.0.0.1, which the
+  quickstart's Caddy answers with an empty 200; README and GUIDE figures)
+  and 48015041441 (one GUIDE figure: 702 unverifiable, not 700).
+  The self-check's figures differ by platform: 1,939 facts and 800
+  subjects on this Windows working copy, 1,941 and 801 in CI; the
+  documents quote CI's, which is what check_readme holds them to.
   The report's own commit is run again by /ci before the PR is marked
   ready.
 ```
