@@ -7,7 +7,8 @@ Thank you for looking. Culprit is maintained by one person, Joshua Heath
 
 - **Issues:** a bug, a wrong finding, a limit you hit that
   [`docs/LIMITS.md`](docs/LIMITS.md) does not state, a question. Open one on
-  GitHub.
+  GitHub. What is safe to attach, and what never is, is in
+  [the GUIDE](docs/GUIDE.md#what-is-safe-to-attach-to-a-bug-report).
 - **Security reports:** privately, as [`SECURITY.md`](SECURITY.md) says, not
   in a public issue.
 

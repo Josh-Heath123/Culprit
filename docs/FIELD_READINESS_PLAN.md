@@ -210,8 +210,9 @@ difference (handoff §6).
 ### 4.1 Map the application as it is
 
 - **Inventory every surface a user or an agent touches:**
-  - each `culprit` subcommand (`init`, `intent`, `capture`, `env`, `diff`,
-    `check`, `diagnose`, `probe`, `verify`, `agent`, `pair`, `mcp`), with its
+  - each `culprit` subcommand (`intent`, `env` with `env capture`, `diff`,
+    `check`, `diagnose`, `probe`, `verify`, `agent` with `agent init` and
+    `agent pair`, `mcp`; corrected for F44-037), with its
     flags and exit codes;
   - each API package under `api/app/` and its authorisation;
   - each worker consumer;
@@ -240,7 +241,7 @@ difference (handoff §6).
 
 - **The journeys, end to end, through the real binary.** Use the demo, in CI
   wherever the stack is needed. Record each step's output.
-  - The CLI loop: `init` on a repository, then `intent`, `env capture`,
+  - The CLI loop on a repository: `intent`, then `env capture`,
     `diff`, `check`, `diagnose` and `probe`, then `verify` twice. A wrong fix
     must give `not_resolved`; the right fix must give `verified`.
   - The same loop through `culprit agent` and the control plane, seen in the
@@ -1658,13 +1659,20 @@ F44-129  The MCP bound's tests let an answer up to 200 bytes over it through
   cli/internal/mcp/bound.go:106, `over <= 200` kept every test green; `over <=
   1000` turned one red. The 40,000 is held to the item, not the byte. Area:
   tests. Batch 6a.
+
+F44-130  The JWT key's length is not held in bytes
+  Severity: S4 · Evidence: VERIFIED · Shown by: the review of batch 6a: at
+  api/app/auth/config.py:14, counting characters instead of UTF-8 bytes kept
+  all four tests in test_jwt_secret_length.py green. RFC 7518 counts bits, so a
+  key with multi-byte characters is judged wrongly. Area: tests. Batch 6b.
 ```
 
-Every number from F44-001 to F44-129 is used once; numbers follow the
+Every number from F44-001 to F44-130 is used once; numbers follow the
 order the findings were drafted, so a few S3 and S4 entries sit out of
 numeric order in their block. F44-093 was added in batch 3, F44-094
 and F44-095 by the review of batch 4, F44-096 to F44-128 by batch 5's
-screens, and F44-129 by the review of batch 5.
+screens, F44-129 by the review of batch 5, and F44-130 by the review of
+batch 6a.
 
 ### Coverage record
 
@@ -2697,6 +2705,137 @@ run. It is split, and the dashboard gets a batch of its own:
 - publish, release or deploy anything beyond what `main`'s push run already
   does, or touch the ruleset. The hand-started run in step 0 leaves `deploy`
   unticked.
+
+### Review of batch 6a — a safe first run, merged as `9f91380` (PR #90), 2026-12-08
+
+**Signed off.** A newcomer's first run is safer: development ports stay on the
+machine, a weak signing key stops the API, Caddy no longer runs as root, logs
+are bounded, and the version says which commit it is. The documented restore
+used to lose 9 of 34 tables; now CI proves every row and grant comes back.
+Batch 5's condition is met: `main` ran green before anything else.
+
+**CI.** Read by id from GitHub's API:
+- **Step 0:** 47916850353, CI/CD started by hand on `main` at `6648538`:
+  success on every job; `screens`, `publish` and `deploy` skipped. Batch 5's
+  sign-off is no longer conditional.
+- 48017119422 on `abf1c9a` (the merge result) and 48019340754 on `a37cf37`
+  (the report): success on every job, `backup-restore` included; the fault
+  library unchanged in all four shards; no alert open.
+- **`main`'s push run 48021448989 on `9f91380`:** success on every job (30).
+  `gate` finished at 10:49:37 and every `publish` job started at 10:49:39 or
+  10:49:40.
+- **Every commit is Verified** by GitHub's API (17 of 17), and `6418485`'s
+  tree is exactly the review patch's. #81 merged under Q51; no pull request is
+  open.
+
+**Verified here,** on `9f91380`:
+- `go test` in `mcp` and `extract`: ok. `test_jwt_secret_length.py`: 4 passed.
+- **Mutations of its own, each restored:**
+  - red: the bound cutting an answer that is exactly at it (the sweep hangs,
+    then fails); the bound letting 2 bytes over through; only `**` refused as
+    an invariant's subject;
+  - red: the JWT minimum at 31; `USER caddy` removed; Redis published on every
+    interface; one service's logging removed; `cli-build` without `GOEXE`;
+  - **survived:** the JWT rule counting characters instead of bytes (F44-130).
+
+**The run's decisions, accepted:**
+- The e2e steps ask Caddy at `localhost`, its site address, and `GET /` must
+  return the dashboard's page. Asking at 127.0.0.1 got an empty 200 that
+  proved nothing; found and fixed in the open.
+- go-jose's `replace` removed, x/net's kept, and a test that every `replace`
+  raises a version the graph would choose.
+- The quickstart's frontend stays on every interface, because the agent's
+  containers reach it through the bridge; the exception and its reason are
+  named in the test.
+- UNTESTED and carried to §7's Windows walkthrough: launching from PowerShell,
+  and the `chown` UPGRADING gives for an old root-owned Caddy volume.
+- RISK, in LIMITS: a runtime that drops `cap_net_bind_service` leaves Caddy
+  unable to bind 80 and 443; a long but guessable key passes a length rule;
+  the curl pin goes stale unseen.
+
+**Rulings:**
+- **Q54: deploy ships the scripts.** The documented backup must be on the host
+  it backs up. Deploy copies `scripts/backup.sh` and `scripts/restore.sh` with
+  the compose files, held by a test of what it copies. Deploy stays paused;
+  batch 6b changes the job and never runs it.
+- **Q55: the commit goes behind a sign-in.** `GET /health` answers status
+  only, for anyone and for the compose health checks. The version and commit
+  move to a route that needs a signed-in user, and the e2e step reads them
+  signed in. The CLI's `--version` is unchanged. A public commit tells anyone
+  which advisories apply to a running server, and it helps no one who isn't
+  signed in.
+- **Q56: the exclusion is right.** The compose files under `cli/testdata/` are
+  inputs Culprit reads, not stacks anyone runs; adding logging would change
+  what the fixtures test. It stays named in the test, with its reason, as a
+  directory rather than two file names.
+
+**F44-037 corrected here,** in §4.1's command list and its CLI loop: there is
+no top-level `init`, `capture` or `pair`; they are `agent init`, `env capture`
+and `agent pair`.
+
+### Batch 6b — documentation and the runbook (brief, 2026-12-08)
+
+**Findings:** F44-019, -030, -031, -046, -067, -068, -070, -078, -079, -080,
+-081 and -130; Q54 and Q55. Branch `phase-44-b6b`, from `origin/main`; its
+first commit is this review.
+
+**Decided:**
+1. **Step 0.** Confirm `main`'s push run 48021448989 on `9f91380` by id. Then
+   any Dependabot pull request open when the branch is cut, as before. `/ci`
+   before decision 2.
+2. **The field-trial runbook (F44-019)** is a file of its own,
+   `docs/FIELD_TRIAL.md`, from the audit's draft
+   (`../audit-44/notes/4.7-4.9-docs-cli-tests.md`) and F44-019's list.
+   - It covers: development and CI mode only; `--no-import`; every output and
+     state directory outside the target; the clone pinned to a commit; `git
+     status` clean after every step.
+   - It says how a finding is confirmed and what its record holds: the
+     subject, both sources with their lines, both commits, confirmed or false
+     positive, and why. It gives that record as a template.
+   - **The records themselves are kept outside the public repository,** and
+     disclosure follows the owner's decision of 2026-11-23: private first, the
+     target's own security contact for a security issue, nothing published
+     before the project is told, and never the target's configuration values.
+   - A CI test runs the runbook's own commands, as written, against
+     `cli/testdata/fixtures/third-party/flask-tutorial/` and fails if they
+     write anything into it.
+3. **The documented paths run in CI (F44-081, -030, -067, -078).**
+   - INSTALL leads a newcomer through the diagnostic journey: `check`, `env
+     capture`, `probe`, `diagnose`, `verify`. The telemetry onboarding moves
+     out of the first path (F44-030).
+   - The GUIDE's tour keeps its state directory outside the project (F44-067),
+     and its traps are fixed (F44-078).
+   - A CI job runs INSTALL's and the GUIDE's command blocks as written, as
+     `backup-restore` runs UPGRADING's. It is shown red first on today's text.
+4. **What a user needs to know (F44-031, -046, -068, -070).** The README's
+   Status is today's. LIMITS no longer says the agent has no transport. A
+   section says what Culprit leaves on a machine (state directory, volumes,
+   images, `infra/.env.prod` with the admin password) and how to remove each.
+   A section says what is safe to attach to a bug report, naming the
+   quickstart's password line.
+5. **README captures (F44-079).** CI renders the captures and compares them
+   with the committed ones. `render_captures.py` accepts exit 3 where the
+   capture expects it. If a capture is not byte-stable from run to run, stop
+   and raise it.
+6. **`just --list` (F44-080).** Every recipe a user runs has a one-line
+   summary that `just --list` shows, held by a test over every recipe.
+7. **Q54 and Q55,** as ruled. Each is shown red first: a test of what deploy
+   copies, and `/health` giving the commit without a sign-in.
+8. **F44-130.** The JWT rule counts UTF-8 bytes, held by a test with a key of
+   16 two-byte characters (32 bytes, accepted) and one of 31 bytes (refused).
+   The failing case: the rule counting characters.
+
+**Do NOT:**
+- change the dashboard's code or look: batch 8 does that, with the owner;
+- change a verdict, what counts as evidence, or an exit code;
+- run the deploy job, or change anything on the VM: Q54 changes the job only;
+- change a dependency beyond the Dependabot pull requests in step 0;
+- weaken a gate to make its mutation test pass, or mark a test skipped or to
+  fail;
+- change the fault library's expectations: if an outcome changes, stop and
+  raise it;
+- publish, release or deploy anything beyond what `main`'s push run already
+  does, or touch the ruleset.
 
 ---
 

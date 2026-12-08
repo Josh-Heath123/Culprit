@@ -651,6 +651,8 @@ PERMISSIONS = {
             "test": READ,
             "migration-round-trip": READ,
             "backup-restore": READ,
+            "field-trial": READ,
+            "documented-paths": READ,
             "e2e": READ,
             "narration-parity": READ,
             "screens": READ,

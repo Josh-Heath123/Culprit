@@ -390,9 +390,51 @@ checks the same thing itself before it publishes: each `publish` and
 release run verifies what it just attested, with both flags, and fails if it
 does not hold.
 
+### What Culprit leaves on a machine, and how to remove it
+
+Nothing outside these, and nothing inside a project you point it at
+(`docs/FIELD_TRIAL.md` is held to that by CI).
+
+| What | Where | Holds | To remove |
+|---|---|---|---|
+| The CLI | `cli/bin/culprit` (`culprit.exe` on Windows), from `just cli-build` | the binary | delete it |
+| The CLI's state directory | `$CULPRIT_STATE_DIR`, else `%LocalAppData%\culprit` on Windows, `$XDG_STATE_HOME/culprit` or `~/.local/state/culprit` elsewhere | each investigation `diagnose` kept for `verify`: its readings, the requests behind them, and a capture of the environment | delete the directory; a deleted investigation can no longer be verified |
+| An agent's files | where its configuration names them: its key, its audit log, and `state/` beside the log | the agent's private key (its identity), every task it ran, what its verifications need | revoke it first (Settings → Agents), then delete them |
+| The extractors' environments | `extractors/python/.venv`, `extractors/node/node_modules` in your clone | their dependencies | delete them |
+| `just quickstart`'s secrets | `infra/.env.prod`, mode 0600 | every database password, the JWT signing key, the project token, **and the admin password in clear** | delete it once the stack is gone; a new quickstart makes another |
+| `just quickstart`'s data | Docker volumes `culprit-quickstart_quickstart-postgres-data`, `culprit-quickstart_quickstart-redis-data`, `culprit-quickstart_quickstart-caddy-data`, `culprit-quickstart_quickstart-caddy-config` | everything the control plane stored | `docker compose -f infra/docker-compose.quickstart.yml --env-file infra/.env.prod --profile demo --profile narrator-stub down -v` (`just quickstart-down` keeps them) |
+| `just quickstart`'s images | `culprit-quickstart-*` and `culprit-faults-demo:local`, built here; `timescale/timescaledb-ha`, `redis`, `python`, `curlimages/curl`, pulled | code only | `docker image rm` each, or `docker image prune` |
+| `just quickstart`'s files | `cli/bin/culprit-quickstart`, `cli/bin/quickstart-investigation.json` | a Linux binary; the investigation it posted | delete them |
+| `just up`'s data | Docker volumes `signalstack_postgres-data`, `signalstack_redis-data`, `signalstack_tempo-data`, `signalstack_grafana-data` | the development database, traces and dashboards | `docker compose --env-file infra/.env -f infra/docker-compose.yml down -v` |
+| A real install | on the VM: `~/culprit` (with `.env.prod`), the volumes `culprit_postgres-data`, `culprit_redis-data`, `culprit_caddy-data`, `culprit_caddy-config` | the control plane's data and secrets | back up first (`docs/UPGRADING.md`), then `docker compose -f docker-compose.prod.yml --env-file .env.prod down -v` and delete `~/culprit` |
+
+Container logs are Docker's, kept beside each container and removed with it
+(`docs/LIMITS.md`, "What the control plane logs").
+
+### What is safe to attach to a bug report
+
+- **Safe:** `culprit --version`; a capture file, which holds names and
+  shapes, and literal values only for keys you allowlisted
+  (`config.read.values`); the exit code and the command you ran.
+- **Read it first:** the output of `check`, `intent`, `diff`, `probe`,
+  `diagnose` and `verify`, text or JSON, and an investigation's JSON. Each
+  passes through a redactor that removes the credential shapes it knows,
+  and no pattern catches every secret (`docs/LIMITS.md`, "Secrets: two
+  layers"): an extractor's message, a service's answer or a hostname can
+  still say more than you want public.
+- **Never:** `infra/.env.prod`, `infra/.env`, `.env.prod` on a VM, an
+  agent's key file, or anything from the state directory, whose captures can
+  hold allowlisted values. And **cut the `Log in as:` line from `just
+  quickstart`'s output**: outside CI, near its end, it prints the admin
+  username and password (`Log in as: admin / …`), read from
+  `infra/.env.prod`.
+
+A security issue is reported privately, as [`SECURITY.md`](../SECURITY.md)
+says, never in a public issue.
+
 ## Usage: one project, end to end
 
-This is the project [the README's](../README.md#see-it-work) `diff` and `probe` captures were made from. It takes five minutes,
+This is a project like the one [the README's](../README.md#see-it-work) `diff` and `probe` captures were made from. It takes five minutes,
 and step 5 three more with Docker, and needs the CLI built as above. `CULPRIT_HOME` is your clone of this
 repository, so `culprit.yaml` can find the Python extractor.
 
@@ -500,10 +542,12 @@ declared route is really there (`python` rather than `python3` on Windows):
 
 ```bash
 mkdir -p www && echo ok > www/health
-(cd www && python3 -m http.server 8765 --bind 127.0.0.1) &
+python3 -m http.server 8765 --bind 127.0.0.1 --directory www & SERVER=$!
+# Wait until it answers, so the probe does not race its start.
+until python3 -c 'import urllib.request; urllib.request.urlopen("http://127.0.0.1:8765/health")' 2>/dev/null; do sleep 0.2; done
 culprit probe 'http:api/GET /health' --env local -p probe.http.route_conformance --input base_url=http://127.0.0.1:8765
 culprit probe 'http:api/GET /orders' --env local -p probe.http.route_conformance --input base_url=http://127.0.0.1:8765
-kill %1
+kill $SERVER
 ```
 
 `/health` passes; `/orders` fails, because it is declared and answers 404.
@@ -537,8 +581,11 @@ class Slow(http.server.BaseHTTPRequestHandler):
 
 http.server.ThreadingHTTPServer(("127.0.0.1", 8765), Slow).serve_forever()
 PY
-python3 slow.py &
-culprit diagnose web --env local --from web --no-plugins --state-dir ./state
+python3 slow.py & SERVER=$!
+until python3 -c 'import urllib.request; urllib.request.urlopen("http://127.0.0.1:8765/health")' 2>/dev/null; do sleep 0.2; done
+# The diagnosis is printed, and kept outside the project for its investigation id.
+culprit diagnose web --env local --from web --no-plugins | tee "${TMPDIR:-/tmp}/diagnosis.txt"
+ID=$(grep -o 'inv-[0-9a-f]*' "${TMPDIR:-/tmp}/diagnosis.txt" | head -1)
 ```
 
 Every error probe passes — `api` answers, the connection opens — so the
@@ -555,15 +602,27 @@ Diagnosis (COMPLETE)
 ```
 
 The same samples tell the hop from the component: connection setup alone
-is within the budget, so the time is `api`'s own, not the network's. Take
-the `time.sleep(0.4)` out, restart it, and — from the same shell that ran
-`diagnose`, since a process capture records the shell it is launched in —
-`culprit verify <id> --from web
---no-plugins --state-dir ./state --change "action:took the sleep out of
-/health"` measures every reading again and says `verified`. Delete the
+is within the budget, so the time is `api`'s own, not the network's. Now
+fix it: stop the slow server and serve `/health` without the sleep, then
+verify, from the same shell that ran `diagnose`, since a process capture
+records the shell it is launched in:
+
+```bash
+kill $SERVER
+python3 -m http.server 8765 --bind 127.0.0.1 --directory www & SERVER=$!
+until python3 -c 'import urllib.request; urllib.request.urlopen("http://127.0.0.1:8765/health")' 2>/dev/null; do sleep 0.2; done
+culprit verify "$ID" --from web --no-plugins --change "action:took the sleep out of /health"
+kill $SERVER
+```
+
+It measures every reading again and says `Verdict (VERIFIED)`. Delete the
 `budgets:` section and the same walk stays partial, saying no budget is
-declared: Culprit never decides on your behalf how fast is fast. `kill %1`
-when you are done.
+declared: Culprit never decides on your behalf how fast is fast.
+
+`diagnose` keeps the investigation, and the capture taken with it, in your
+user state directory (`$CULPRIT_STATE_DIR`, or `--state-dir`, chooses
+another), never in the project: a capture can hold a value that
+`config.read.values` allows, and nothing in it belongs in a repository.
 
 **5. Let the walk find a missing index.** This step needs Docker and takes
 about three minutes. A Postgres with `pg_stat_statements` holds a million
@@ -644,7 +703,8 @@ SQL
 docker exec -d culprit-tour-db sh -c 'pgbench -n -U postgres -f /tmp/list.sql -R 5 -T 900 postgres'
 export SHOP_DB_DSN=postgresql://culprit_reader:reader@127.0.0.1:55432/postgres
 export DATABASE_URL=postgresql://app:example@db.example.internal:5432/app PAYMENTS_API_KEY=example-key
-culprit diagnose api --env shop -f db.yaml --from api --state-dir ./state
+culprit diagnose api --env shop -f db.yaml --from api | tee "${TMPDIR:-/tmp}/diagnosis.txt"
+ID=$(grep -o 'inv-[0-9a-f]*' "${TMPDIR:-/tmp}/diagnosis.txt" | head -1)
 ```
 
 Culprit reads the database as `culprit_reader`, which can read statistics
@@ -674,7 +734,7 @@ A seeded category would be fast: the walk along `sku` finds 50 matches
 within about 10,000 entries and stops. Only a category with no products
 makes it walk the whole index (`docs/LIMITS.md`). To fix it, add the index
 as a migration, apply it, and verify, giving `culprit verify` the
-investigation id that `diagnose` printed:
+investigation id that `diagnose` printed and the shell kept in `$ID`:
 
 ```bash
 cat > api/migrations/versions/0002_products_category_sku.py <<'PY'
@@ -693,7 +753,7 @@ def downgrade() -> None:
     op.drop_index("ix_products_category_sku", table_name="products")
 PY
 docker exec culprit-tour-db psql -q -U postgres -c "CREATE INDEX ix_products_category_sku ON products (category, sku)"
-culprit verify <id> -f db.yaml --from api --state-dir ./state \
+culprit verify "$ID" -f db.yaml --from api \
   --change "action:added and applied migration 0002, an index on products (category, sku)"
 ```
 
