@@ -160,6 +160,11 @@ probe-catalogue:
 readme-captures:
     uv run --no-project python scripts/render_captures.py
 
+# Render the README's captures and compare them with the committed images,
+# byte for byte, as CI does (F44-079). Needs port 8765 free.
+check-readme-captures:
+    uv run --no-project python scripts/render_captures.py --check
+
 # Render the README's hero (docs/brand/hero-dark.png, hero-light.png) and
 # the social preview from docs/brand/hero.html, with the Playwright and
 # fontsource fonts frontend/ installs (`npm ci` in frontend/ and

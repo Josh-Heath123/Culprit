@@ -677,6 +677,33 @@ jobs:
       - name: Run the field-trial runbook as written
         run: python3 scripts/check_field_trial.py
 
+  # Phase 44 batch 6b continued (F44-079, Q57): the README's terminal
+  # captures, rendered from real runs and compared with the committed
+  # images byte for byte. The probe capture serves on 127.0.0.1:8765, so
+  # the image is the same on every run.
+  readme-captures:
+    needs: typecheck
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: "1.27"
+          cache-dependency-path: cli/go.sum
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "22"
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          enable-cache: true
+      # check.svg runs the Node extractor over cli/testdata/demo; without
+      # its node_modules the frontend's facts would turn into gaps.
+      - name: Install the Node extractor's dependencies
+        run: cd extractors/node && npm ci
+      - name: The README's captures are this run's
+        run: uv run --no-project python scripts/render_captures.py --check
+
   # Phase 44 batch 6b (F44-081, -030, -067, -078): the GUIDE's tour and
   # INSTALL's first diagnosis, every command block as written, and what
   # they say happens has to happen. The tour's step 5 starts a Postgres in
@@ -1050,6 +1077,7 @@ jobs:
       - backup-restore
       - field-trial
       - documented-paths
+      - readme-captures
       - e2e
       - narration-parity
       - build
