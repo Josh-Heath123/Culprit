@@ -125,6 +125,11 @@ check-backup-restore:
 check-field-trial:
     python3 scripts/check_field_trial.py
 
+# The GUIDE's tour and INSTALL's first diagnosis, every block as written
+# (F44-081). Needs `just cli-build`, uv, python3 and Docker; about five minutes.
+check-documented-paths:
+    python3 scripts/check_documented_paths.py
+
 
 # --- The culprit CLI and the extractors (Phase 28) --------------------
 #

@@ -138,9 +138,49 @@ deliberately the *only* way to create the very first admin from
 zero, so there's never a window where an unauthenticated endpoint could
 create one.
 
-## 8. Onboard your own services
+## 8. Your first diagnosis
 
-Point your services' OTel exporters at
+What Culprit is for: a symptom in, the place it starts out, and a check that
+your fix fixed it. Run it once from your workstation, with the CLI built
+([the GUIDE's "The CLI"](GUIDE.md#the-cli)). The
+[GUIDE's tour](GUIDE.md#usage-one-project-end-to-end) is the same journey on
+a five-minute project, and the place to start if you have not used Culprit
+before; CI runs this section against that project.
+
+Set six values for your own system, in the shell you run the journey from:
+`PROJECT` (the repository, with a `culprit.yaml` as the GUIDE describes it),
+`ENVIRONMENT` (one declared under its `environments:`), `ROUTE` (a route's
+subject, such as `http:api/GET /health`), `BASE_URL` (where that route is
+served), `SYMPTOM` (a component, or a failing endpoint such as
+`"POST http://orders.internal:8080/orders"`) and `FROM` (the component this
+shell stands in for). Then check, capture, probe and diagnose:
+
+```bash
+cd "$PROJECT"
+culprit check
+culprit env capture "$ENVIRONMENT" -o "${TMPDIR:-/tmp}/$ENVIRONMENT.capture"
+culprit probe "$ROUTE" --env "$ENVIRONMENT" -p probe.http.route_conformance --input base_url="$BASE_URL"
+culprit diagnose "$SYMPTOM" --env "$ENVIRONMENT" --from "$FROM" | tee "${TMPDIR:-/tmp}/diagnosis.txt"
+ID=$(grep -o 'inv-[0-9a-f]*' "${TMPDIR:-/tmp}/diagnosis.txt" | head -1)
+```
+
+`culprit check` exits 1 when it finds something, and `diagnose` 1 when its
+diagnosis is partial; both print why. Nothing is changed and nothing is
+uploaded, and the capture is written outside the project. Make the fix the
+diagnosis points to, then, from the same shell, measure again:
+
+```bash
+culprit verify "$ID" --from "$FROM" --change "action:what you changed"
+```
+
+`Verdict (VERIFIED)` means every reading that failed now passes, twice. To
+take tasks from the dashboard instead, run an agent where your services run
+([the GUIDE's "An agent where your services run"](GUIDE.md#an-agent-where-your-services-run-optional)).
+
+## 9. Send telemetry from your own services (optional)
+
+Only for the telemetry path; nothing in the diagnostic journey above needs
+it. Point your services' OTel exporters at
 `https://your-domain.com/ingest` — see
 [`docs/INSTRUMENTATION.md`](INSTRUMENTATION.md) for the exact env vars and
 a copy-pasteable Python example. Register each service and get its API

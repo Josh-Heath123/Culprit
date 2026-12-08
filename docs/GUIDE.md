@@ -392,7 +392,7 @@ does not hold.
 
 ## Usage: one project, end to end
 
-This is the project [the README's](../README.md#see-it-work) `diff` and `probe` captures were made from. It takes five minutes,
+This is a project like the one [the README's](../README.md#see-it-work) `diff` and `probe` captures were made from. It takes five minutes,
 and step 5 three more with Docker, and needs the CLI built as above. `CULPRIT_HOME` is your clone of this
 repository, so `culprit.yaml` can find the Python extractor.
 
@@ -500,10 +500,12 @@ declared route is really there (`python` rather than `python3` on Windows):
 
 ```bash
 mkdir -p www && echo ok > www/health
-(cd www && python3 -m http.server 8765 --bind 127.0.0.1) &
+python3 -m http.server 8765 --bind 127.0.0.1 --directory www & SERVER=$!
+# Wait until it answers, so the probe does not race its start.
+until python3 -c 'import urllib.request; urllib.request.urlopen("http://127.0.0.1:8765/health")' 2>/dev/null; do sleep 0.2; done
 culprit probe 'http:api/GET /health' --env local -p probe.http.route_conformance --input base_url=http://127.0.0.1:8765
 culprit probe 'http:api/GET /orders' --env local -p probe.http.route_conformance --input base_url=http://127.0.0.1:8765
-kill %1
+kill $SERVER
 ```
 
 `/health` passes; `/orders` fails, because it is declared and answers 404.
@@ -537,8 +539,11 @@ class Slow(http.server.BaseHTTPRequestHandler):
 
 http.server.ThreadingHTTPServer(("127.0.0.1", 8765), Slow).serve_forever()
 PY
-python3 slow.py &
-culprit diagnose web --env local --from web --no-plugins --state-dir ./state
+python3 slow.py & SERVER=$!
+until python3 -c 'import urllib.request; urllib.request.urlopen("http://127.0.0.1:8765/health")' 2>/dev/null; do sleep 0.2; done
+# The diagnosis is printed, and kept outside the project for its investigation id.
+culprit diagnose web --env local --from web --no-plugins | tee "${TMPDIR:-/tmp}/diagnosis.txt"
+ID=$(grep -o 'inv-[0-9a-f]*' "${TMPDIR:-/tmp}/diagnosis.txt" | head -1)
 ```
 
 Every error probe passes — `api` answers, the connection opens — so the
@@ -555,15 +560,27 @@ Diagnosis (COMPLETE)
 ```
 
 The same samples tell the hop from the component: connection setup alone
-is within the budget, so the time is `api`'s own, not the network's. Take
-the `time.sleep(0.4)` out, restart it, and — from the same shell that ran
-`diagnose`, since a process capture records the shell it is launched in —
-`culprit verify <id> --from web
---no-plugins --state-dir ./state --change "action:took the sleep out of
-/health"` measures every reading again and says `verified`. Delete the
+is within the budget, so the time is `api`'s own, not the network's. Now
+fix it: stop the slow server and serve `/health` without the sleep, then
+verify, from the same shell that ran `diagnose`, since a process capture
+records the shell it is launched in:
+
+```bash
+kill $SERVER
+python3 -m http.server 8765 --bind 127.0.0.1 --directory www & SERVER=$!
+until python3 -c 'import urllib.request; urllib.request.urlopen("http://127.0.0.1:8765/health")' 2>/dev/null; do sleep 0.2; done
+culprit verify "$ID" --from web --no-plugins --change "action:took the sleep out of /health"
+kill $SERVER
+```
+
+It measures every reading again and says `Verdict (VERIFIED)`. Delete the
 `budgets:` section and the same walk stays partial, saying no budget is
-declared: Culprit never decides on your behalf how fast is fast. `kill %1`
-when you are done.
+declared: Culprit never decides on your behalf how fast is fast.
+
+`diagnose` keeps the investigation, and the capture taken with it, in your
+user state directory (`$CULPRIT_STATE_DIR`, or `--state-dir`, chooses
+another), never in the project: a capture can hold a value that
+`config.read.values` allows, and nothing in it belongs in a repository.
 
 **5. Let the walk find a missing index.** This step needs Docker and takes
 about three minutes. A Postgres with `pg_stat_statements` holds a million
@@ -644,7 +661,8 @@ SQL
 docker exec -d culprit-tour-db sh -c 'pgbench -n -U postgres -f /tmp/list.sql -R 5 -T 900 postgres'
 export SHOP_DB_DSN=postgresql://culprit_reader:reader@127.0.0.1:55432/postgres
 export DATABASE_URL=postgresql://app:example@db.example.internal:5432/app PAYMENTS_API_KEY=example-key
-culprit diagnose api --env shop -f db.yaml --from api --state-dir ./state
+culprit diagnose api --env shop -f db.yaml --from api | tee "${TMPDIR:-/tmp}/diagnosis.txt"
+ID=$(grep -o 'inv-[0-9a-f]*' "${TMPDIR:-/tmp}/diagnosis.txt" | head -1)
 ```
 
 Culprit reads the database as `culprit_reader`, which can read statistics
@@ -674,7 +692,7 @@ A seeded category would be fast: the walk along `sku` finds 50 matches
 within about 10,000 entries and stops. Only a category with no products
 makes it walk the whole index (`docs/LIMITS.md`). To fix it, add the index
 as a migration, apply it, and verify, giving `culprit verify` the
-investigation id that `diagnose` printed:
+investigation id that `diagnose` printed and the shell kept in `$ID`:
 
 ```bash
 cat > api/migrations/versions/0002_products_category_sku.py <<'PY'
@@ -693,7 +711,7 @@ def downgrade() -> None:
     op.drop_index("ix_products_category_sku", table_name="products")
 PY
 docker exec culprit-tour-db psql -q -U postgres -c "CREATE INDEX ix_products_category_sku ON products (category, sku)"
-culprit verify <id> -f db.yaml --from api --state-dir ./state \
+culprit verify "$ID" -f db.yaml --from api \
   --change "action:added and applied migration 0002, an index on products (category, sku)"
 ```
 
