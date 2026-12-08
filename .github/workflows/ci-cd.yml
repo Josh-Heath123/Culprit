@@ -702,7 +702,7 @@ jobs:
       - name: Install the Node extractor's dependencies
         run: cd extractors/node && npm ci
       - name: The README's captures are this run's
-        run: uv run --no-project python scripts/render_captures.py --check
+        run: uv run --project api python scripts/render_captures.py --check
 
   # Phase 44 batch 6b (F44-081, -030, -067, -078): the GUIDE's tour and
   # INSTALL's first diagnosis, every command block as written, and what

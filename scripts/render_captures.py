@@ -26,7 +26,7 @@ Three captures:
 byte for byte, writing nothing; CI runs it (F44-079).
 
 Every value in them is synthetic (DIAGNOSTIC_PLAN.md Phase 31.2 field 12):
-no real hostname, token, key or DSN. Standard library only.
+no real hostname, token, key or DSN.
 """
 
 from __future__ import annotations
@@ -48,8 +48,9 @@ from pathlib import Path
 from xml.sax.saxutils import escape
 
 ROOT = Path(__file__).resolve().parent.parent
-# culprit_model's subject builder is standard library only, so it is
-# imported from the source tree rather than making this script a project.
+# culprit_model imports pydantic, so this runs in api's environment
+# (`uv run --project api`, as `just readme-captures` does); the path makes
+# the source tree's copy the one imported.
 sys.path.insert(0, str(ROOT / "shared"))
 from culprit_model import subjects  # noqa: E402
 
