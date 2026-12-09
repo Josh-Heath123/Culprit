@@ -46,6 +46,7 @@ import (
 //	CULPRIT_E2E_USERNAME/PASSWORD  an admin
 //	CULPRIT_AGENT_CONTROL_PLANE    the API root as a container reaches it
 //	                               (http://host.docker.internal/api)
+//	CULPRIT_E2E_COMMIT             the commit the quickstart was built from
 func TestTheAgentEndToEnd(t *testing.T) {
 	if os.Getenv("CULPRIT_AGENT_E2E") != "1" {
 		t.Skip("set CULPRIT_AGENT_E2E=1, with a running quickstart, to run the agent scenario")
@@ -53,6 +54,17 @@ func TestTheAgentEndToEnd(t *testing.T) {
 	base := strings.TrimRight(requireEnv(t, "CULPRIT_E2E_BASE_URL"), "/") + "/api"
 	plane := requireEnv(t, "CULPRIT_AGENT_CONTROL_PLANE")
 	admin := login(t, base, requireEnv(t, "CULPRIT_E2E_USERNAME"), requireEnv(t, "CULPRIT_E2E_PASSWORD"))
+
+	// Q55 and F44-133: signed in, the control plane names the commit it
+	// was built from. Read here, with the session this test already holds,
+	// so checking it adds no sign-in to the job (sign-in is limited to ten
+	// a minute). CULPRIT_E2E_COMMIT is the commit the quickstart was built
+	// from, which `just agent-e2e` sets.
+	want := requireEnv(t, "CULPRIT_E2E_COMMIT")
+	version := adminCall(t, http.MethodGet, base+"/version", admin, nil, http.StatusOK)
+	if version["commit"] != want {
+		t.Fatalf("GET /version, signed in: commit %v, want %s", version["commit"], want)
+	}
 
 	stack := startFaultStack(t)
 	stack.healthy()

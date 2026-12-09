@@ -794,17 +794,14 @@ jobs:
         env:
           QUICKSTART_HTTP_PORT: "8088"
         run: script -qefc "just quickstart" /dev/null
-      # F44-069 and Q55: the control plane names the commit it runs, and it is
-      # this one, to a signed-in user only; GET /health answers status alone.
-      # localhost, the quickstart's site address: Caddy answers any other
-      # host with an empty 200, which proves nothing.
-      - name: The api names the commit it was built from, signed in only
-        run: |
-          read_env() { grep -E "^$1=" infra/.env.prod | cut -d= -f2- | sed 's/\$\$/$/g'; }
-          CULPRIT_E2E_USERNAME=$(read_env QUICKSTART_ADMIN_USERNAME)
-          CULPRIT_E2E_PASSWORD=$(read_env QUICKSTART_ADMIN_PASSWORD)
-          export CULPRIT_E2E_USERNAME CULPRIT_E2E_PASSWORD
-          python3 scripts/check_api_version.py http://localhost:8088/api "$(git rev-parse HEAD)"
+      # F44-069 and Q55: without a sign-in, GET /health answers status alone
+      # and GET /version is refused. Signed in, the agent's test below reads
+      # this commit from GET /version with the session it already holds, so
+      # this adds no sign-in to the job (F44-133). localhost, the
+      # quickstart's site address: Caddy answers any other host with an
+      # empty 200, which proves nothing.
+      - name: The api names no commit without a sign-in
+        run: python3 scripts/check_api_version.py http://localhost:8088/api "$(git rev-parse HEAD)"
       # F44-088: the request above came through Caddy on port 80; Caddy is
       # not root, and binds 80 only by its file capability.
       - name: Caddy serves as a user other than root
@@ -884,6 +881,14 @@ jobs:
         run: |
           docker compose -f infra/docker-compose.quickstart.yml --env-file infra/.env.prod logs --no-color api \
             | python3 scripts/request_sizes.py
+      # F44-133: every sign-in the steps above made, from the api's access
+      # log, with the most in any minute against the limit of ten. Always,
+      # so a 429 in a journey is counted where it happened.
+      - name: The job's sign-ins, against the limit
+        if: always()
+        run: |
+          docker compose -f infra/docker-compose.quickstart.yml --env-file infra/.env.prod logs --no-color api \
+            | python3 scripts/count_sign_ins.py
       - name: Keep the screenshots
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

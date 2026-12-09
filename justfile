@@ -725,6 +725,9 @@ agent-e2e:
     read_env() { grep -E "^$1=" infra/.env.prod | cut -d= -f2- | sed 's/\$\$/$/g'; }
     export CULPRIT_E2E_BASE_URL="http://localhost:$port"
     export CULPRIT_AGENT_CONTROL_PLANE="http://host.docker.internal:$port/api"
+    # Q55, F44-133: the commit the quickstart was built from, which the test
+    # reads from GET /version with the session it already holds.
+    export CULPRIT_E2E_COMMIT="$(git rev-parse HEAD)"
     CULPRIT_E2E_USERNAME=$(read_env QUICKSTART_ADMIN_USERNAME)
     CULPRIT_E2E_PASSWORD=$(read_env QUICKSTART_ADMIN_PASSWORD)
     export CULPRIT_E2E_USERNAME CULPRIT_E2E_PASSWORD
