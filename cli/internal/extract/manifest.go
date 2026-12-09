@@ -424,8 +424,29 @@ func (m *Manifest) validate() error {
 				"extract.components.%s: calls_to names %s, which is not a component in this file",
 				name, config.CallsTo)
 		}
+		if isAbsoluteRoot(config.Root) {
+			return fmt.Errorf(
+				"extract.components.%s.root: %q is absolute; a root is relative to the directory culprit.yaml is in",
+				name, config.Root)
+		}
 	}
 	return nil
+}
+
+// isAbsoluteRoot (F44-131): an extract root is relative to culprit.yaml's
+// directory (docs/MANIFEST.md), and Targets joins it there, so an absolute
+// `/srv/app` silently meant `<dir>/srv/app`. Refused instead, by the same
+// rule on every machine: a leading `/` or `\`, or a drive letter. The API's
+// twin is _is_absolute_root (api/app/model/manifest.py).
+func isAbsoluteRoot(root string) bool {
+	if strings.HasPrefix(root, "/") || strings.HasPrefix(root, `\`) {
+		return true
+	}
+	if len(root) >= 2 && root[1] == ':' {
+		c := root[0]
+		return ('a' <= c && c <= 'z') || ('A' <= c && c <= 'Z')
+	}
+	return false
 }
 
 // Targets is one component's resolved extraction plan: where its source

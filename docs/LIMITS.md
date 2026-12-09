@@ -806,6 +806,22 @@ one is derived from your `culprit.yaml`, not chosen by each reader:
   stored then keep that name, and new ones are on the derived database. The
   two do not join.
 
+## An extractor's command and root are taken as written
+
+`extract.extractors[].command` runs as a list of arguments with no shell,
+so no variable in it is expanded: `$CULPRIT_HOME/extractors/python` is
+passed as those characters, and the extractor fails to start. Write the
+path out, as `docs/FIELD_TRIAL.md` does by expanding it in the shell that
+writes the file.
+
+`extract.components{}.root` is relative to the directory `culprit.yaml` is
+in. Until Phase 44 batch 6b (F44-131) an absolute root was joined to that
+directory, so `/srv/app` silently meant `<that directory>/srv/app`; it is
+now refused when the file is read, saying so, by the binary and the API
+alike. A component whose source lies outside the manifest's directory is
+reached with a relative path (`../app`), or by putting `culprit.yaml`
+higher up.
+
 ## `--export` cannot reproduce your `extract:` section
 
 The control plane does not store it. Extraction runs in the `culprit`

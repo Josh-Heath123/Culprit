@@ -492,6 +492,15 @@ dashboard uses. A script or monitor that read `version` or `commit` from
 `/health` must sign in and read `/version` instead; one that checks only
 the status needs nothing. `culprit --version` is unchanged.
 
+## An absolute extract root is refused (Phase 44 batch 6b, F44-131)
+
+A `culprit.yaml` whose `extract.components{}.root` is absolute (`/srv/app`,
+`C:/app`) is now refused when it is read: `extract.components.<name>.root:
+... is absolute; a root is relative to the directory culprit.yaml is in`.
+It never worked as written: the binary joined it to the manifest's
+directory, so extraction read a directory that was probably not there.
+Write it relative to `culprit.yaml`.
+
 ## Deploy copies the backup scripts (Phase 44 batch 6b, Q54)
 
 The deploy job now copies `scripts/backup.sh` and `scripts/restore.sh` to
