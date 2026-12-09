@@ -116,3 +116,18 @@ def test_a_busy_port_fails_the_render_saying_so() -> None:
             rc.serve(functools.partial(rc._Quiet, directory="."))
     finally:
         holder.close()
+
+
+def test_the_capture_environment_is_the_same_names_on_every_machine(monkeypatch) -> None:
+    # Q58: diff.svg prints how many keys `env capture` saw, so the
+    # environment it runs in is built from a fixed list, never inherited:
+    # a machine with more or fewer variables renders the same image.
+    monkeypatch.setattr(rc.os, "environ", {"PATH": "/usr/bin", "LEAKED": "from-this-machine"})
+    sparse = rc.base_env()
+    monkeypatch.setattr(
+        rc.os,
+        "environ",
+        {name: "C:\Windows" for name in rc.CAPTURE_ENV_NAMES} | {"OTHER": "x"},
+    )
+    full = rc.base_env()
+    assert set(sparse) == set(full) == set(rc.CAPTURE_ENV_NAMES)

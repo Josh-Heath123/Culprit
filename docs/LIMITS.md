@@ -2140,18 +2140,18 @@ a correct token. The token's signing secret is generated per run and kept
 only in the recipe's environment, so a bare `docker compose up` of the demo
 services runs with the audience check off.
 
-## The README's captures are regenerated, held by CI, and need port 8765
+## The README's captures are regenerated, the same on every machine, and need port 8765
 
 `just readme-captures` reruns the three commands behind the README's
 images. It needs Go, uv and Node, and `npm ci` once in `extractors/node`;
 without that last step the Node extractor exits 1 and `culprit check` on
-the demo reports 4 divergences and 19 gaps instead of 5 and 17. A
-regenerated image differs in one small way that is real rather than drift:
-the number of environment variables `env capture` counted, which is the
-size of the environment the script runs in (11 on the machine that made the
-committed ones). The probe capture's server listens on 127.0.0.1:8765, the
-tour's port, so the port in the image never changes; if 8765 is busy the
-render fails and says so. CI renders all three and compares them with the
+the demo reports 4 divergences and 19 gaps instead of 5 and 17. Nothing an
+image shows comes from the machine that rendered it. `env capture` runs in
+an environment the script builds from a fixed list of eight names, each set
+on every machine (from the machine where it has one, otherwise a fixed
+value), so the diff capture counts the same keys everywhere (Q58). The probe
+capture's server listens on 127.0.0.1:8765, the tour's port, so the port in
+the image never changes; if 8765 is busy the render fails and says so (Q57). CI renders all three and compares them with the
 committed images byte for byte (`just check-readme-captures`), so a change
 that alters what a capture shows has to commit the new image.
 

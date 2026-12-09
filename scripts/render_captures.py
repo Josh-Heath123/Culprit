@@ -213,12 +213,46 @@ def build_cli(into: Path) -> Path:
     return binary
 
 
+#: The environment every command here runs in, by name (Q58). diff.svg prints
+#: how many keys `env capture` saw, so every name is set on every machine:
+#: from the machine where it has one (uv, Go and Windows need theirs),
+#: otherwise from a fixed value; no other name is passed. The image shows
+#: only the count, which is the same everywhere.
+CAPTURE_ENV_NAMES = (
+    "PATH",
+    "SYSTEMROOT",
+    "HOME",
+    "USERPROFILE",
+    "LOCALAPPDATA",
+    "APPDATA",
+    "TEMP",
+    "TMP",
+)
+
+
+def _fallbacks() -> dict[str, str]:
+    # A name a machine lacks gets a directory that exists everywhere; never
+    # Path.home(), which itself reads the environment.
+    home = temp = tempfile.gettempdir()
+    return {
+        "PATH": os.defpath,
+        "SYSTEMROOT": r"C:\Windows",
+        "HOME": home,
+        "USERPROFILE": home,
+        "LOCALAPPDATA": home,
+        "APPDATA": home,
+        "TEMP": temp,
+        "TMP": temp,
+    }
+
+
 def base_env() -> dict[str, str]:
-    """Only what the tools need to start (uv's cache, Go's, the Windows
-    basics). `env capture` with the `process` adapter reads the
-    environment it runs in, so this is kept small and synthetic."""
-    keep = ("PATH", "SYSTEMROOT", "HOME", "USERPROFILE", "LOCALAPPDATA", "APPDATA", "TEMP", "TMP")
-    return {k: os.environ[k] for k in keep if k in os.environ}
+    """The fixed set of names the tools need to start (uv's cache, Go's, the
+    Windows basics), and nothing else. `env capture` with the `process`
+    adapter reads the environment it runs in, so this is small, synthetic
+    and the same set of names on every machine (Q58)."""
+    fallback = _fallbacks()
+    return {name: os.environ.get(name) or fallback[name] for name in CAPTURE_ENV_NAMES}
 
 
 TOY_MANIFEST = """\
