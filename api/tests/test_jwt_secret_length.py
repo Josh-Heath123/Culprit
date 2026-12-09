@@ -77,6 +77,22 @@ def test_thirty_one_bytes_is_refused_and_thirty_two_is_not(monkeypatch, restore_
     assert _reload_with(monkeypatch, "k" * 32).JWT_SECRET_KEY == "k" * 32
 
 
+def test_the_rule_counts_utf8_bytes_not_characters(monkeypatch, restore_config) -> None:
+    # F44-130: RFC 7518 counts bits, so the rule counts UTF-8 bytes. Sixteen
+    # two-byte characters are 32 bytes, and accepted; a rule counting
+    # characters would see 16 and refuse them. Thirty-one bytes, here in 16
+    # characters, are refused, and the refusal counts them in bytes.
+    sixteen_two_byte = "é" * 16
+    assert len(sixteen_two_byte) == 16 and len(sixteen_two_byte.encode("utf-8")) == 32
+    assert sixteen_two_byte == _reload_with(monkeypatch, sixteen_two_byte).JWT_SECRET_KEY
+
+    thirty_one_bytes = "é" * 15 + "k"
+    assert len(thirty_one_bytes.encode("utf-8")) == 31
+    with pytest.raises(MissingConfigError) as refused:
+        _reload_with(monkeypatch, thirty_one_bytes)
+    assert "31 bytes" in str(refused.value), str(refused.value)
+
+
 def test_both_example_files_hold_the_placeholder_the_rule_refuses() -> None:
     for example in ("api/.env.example", "infra/.env.prod.example"):
         assert f"JWT_SECRET_KEY={PLACEHOLDER}" in (ROOT / example).read_text(encoding="utf-8"), (
