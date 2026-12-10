@@ -1665,14 +1665,22 @@ F44-130  The JWT key's length is not held in bytes
   api/app/auth/config.py:14, counting characters instead of UTF-8 bytes kept
   all four tests in test_jwt_secret_length.py green. RFC 7518 counts bits, so a
   key with multi-byte characters is judged wrongly. Area: tests. Batch 6b.
+
+F44-131  An absolute component root is joined to culprit.yaml's directory
+  Severity: S4 · Evidence: VERIFIED · Shown by: batch 6b's run, found on the
+  way: cli/internal/extract/manifest.go:470 joins `root` to the manifest's
+  directory even when it is absolute, so `/srv/app` becomes
+  `<manifest dir>/srv/app`. docs/MANIFEST.md says roots are relative; nothing
+  refuses one that is not. The runbook works round it with a relative path.
+  Area: manifest. Batch 6b, continued.
 ```
 
-Every number from F44-001 to F44-130 is used once; numbers follow the
+Every number from F44-001 to F44-131 is used once; numbers follow the
 order the findings were drafted, so a few S3 and S4 entries sit out of
 numeric order in their block. F44-093 was added in batch 3, F44-094
 and F44-095 by the review of batch 4, F44-096 to F44-128 by batch 5's
-screens, F44-129 by the review of batch 5, and F44-130 by the review of
-batch 6a.
+screens, F44-129 by the review of batch 5, F44-130 by the review of
+batch 6a, and F44-131 by the review of batch 6b's first part.
 
 ### Coverage record
 
@@ -2829,6 +2837,99 @@ first commit is this review.
 - change the dashboard's code or look: batch 8 does that, with the owner;
 - change a verdict, what counts as evidence, or an exit code;
 - run the deploy job, or change anything on the VM: Q54 changes the job only;
+- change a dependency beyond the Dependabot pull requests in step 0;
+- weaken a gate to make its mutation test pass, or mark a test skipped or to
+  fail;
+- change the fault library's expectations: if an outcome changes, stop and
+  raise it;
+- publish, release or deploy anything beyond what `main`'s push run already
+  does, or touch the ruleset.
+
+### Review of batch 6b, first part — merged as `8b4eb8f` (PR #91), 2026-12-08
+
+**Decisions 2 to 4 signed off; decisions 5 to 8 not done.** The run stopped at
+decision 5 on Q57, as the brief told it to, and left the pull request a draft.
+It was then marked ready and merged. Nothing unfinished merged: each commit is
+a complete decision, and CI was green on the report's commit. What remains is
+briefed below as "Batch 6b, continued".
+
+**CI.** Read by id from GitHub's API:
+- 48024288833 on `20af27b` (step 0's `/ci`) and 48044762004 on `39f3d32` (the
+  report): success on every job, `field-trial` and `documented-paths`
+  included; the fault library unchanged.
+- `main`'s push run 48051580007 on `8b4eb8f`: read by batch 6b continued's
+  step 0.
+- **Every commit is Verified** by GitHub's API (7 of 7), and `20af27b`'s tree
+  is exactly the review patch's.
+- The run's correction is accepted: of 48021448989's 30 jobs, 26 succeeded and
+  4 were skipped by design. "Success on every job" in these reviews means no
+  job failed.
+
+**Verified here,** on `8b4eb8f`:
+- `check_field_trial.py`: the runbook ran as written and left the target
+  unchanged.
+- **Mutations of its own, each restored:**
+  - red: one quickstart volume dropped from the GUIDE's removal table;
+  - **survived, harmlessly:** the runbook's state directory moved inside the
+    target. The runbook runs only `intent` and `check`, which never touch the
+    state directory, so nothing is written and the property the check holds is
+    still true. When the runbook gains a command that uses the state
+    directory, this mutation must turn it red.
+
+**The run's decisions, accepted:**
+- The trial check also holds `--no-import` directly, because a write-only
+  check let `--app` through on a fixture whose import fails before it writes.
+- The documented-paths harness lets `culprit` exit 1 or 3 and fails on
+  anything else; it found two races and a redirect trap in the GUIDE that no
+  reader had hit.
+- RISK, accepted: `documented-paths` takes about five minutes; the trial check
+  reads `--no-import` from the Python extractor only; the GUIDE's removal
+  table is held to volumes only.
+
+**Rulings:**
+- **Q57: the probe capture serves on a fixed port,** 8765, the tour's. The
+  image stays exactly what ran, and a busy port fails the render, saying so.
+  Rewriting the port would draw part of the README by hand, which Phase 31's
+  rule forbids, and masking it in CI would leave a committed image no run
+  reproduces.
+- **F44-131: an absolute root is refused** when the manifest is read, with a
+  message saying a root is relative to `culprit.yaml`. That matches
+  MANIFEST.md, and it is the smaller change: honouring an absolute root would
+  let a manifest point extraction anywhere on the machine.
+- **For LIMITS:** an extractor's `command` expands no variable itself; it is
+  run as written.
+
+**A note for the owner, not the run.** When Claude Code stops on a question,
+send its stop to the architecture session instead of merging. The question
+gets ruled, and the run finishes the batch in one pull request.
+
+### Batch 6b, continued (brief, 2026-12-08)
+
+**Findings:** F44-079, -080, -130 and -131; Q54, Q55 and Q57. These are
+decisions 5 to 8 of the brief above, with Q57 ruled, and F44-131. Branch
+`phase-44-b6b-2`, from `origin/main`; its first commit is this review.
+
+**Decided:**
+1. **Step 0.** Confirm `main`'s push run 48051580007 on `8b4eb8f` by id. Then
+   any Dependabot pull request open when the branch is cut. `/ci` before
+   decision 2.
+2. **README captures (F44-079),** as decision 5 above, with Q57:
+   `render_captures.py` serves the probe capture on port 8765, and a busy port
+   fails the render, saying so. CI renders the three captures and compares
+   them with the committed ones, byte for byte. `render_captures.py` accepts
+   exit 3 where a capture expects it. Red first: today's port 0.
+3. **`just --list` (F44-080),** as decision 6 above.
+4. **Q54 and Q55,** as decision 7 above.
+5. **F44-130,** as decision 8 above.
+6. **F44-131.** An absolute `extract.components{}.root` is refused when the
+   manifest is read, with a message, in both readers if Python reads it too
+   (one shared fixture). Test first. LIMITS also says an extractor's `command`
+   expands no variable.
+
+**Do NOT:**
+- change the dashboard's code or look: batch 8 does that, with the owner;
+- change a verdict, what counts as evidence, or an exit code;
+- run the deploy job, or change anything on the VM;
 - change a dependency beyond the Dependabot pull requests in step 0;
 - weaken a gate to make its mutation test pass, or mark a test skipped or to
   fail;

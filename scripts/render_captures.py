@@ -17,17 +17,24 @@ Three captures:
              temporary directory: one environment is missing a key the
              code reads.
   probe.svg  `culprit probe` against a throwaway HTTP server this script
-             starts on 127.0.0.1, which serves one of the two routes the
-             synthetic project's openapi.json declares.
+             starts on 127.0.0.1:8765, the GUIDE tour's port, which serves
+             one of the two routes the synthetic project's openapi.json
+             declares. The port is fixed because it is printed (Q57); a busy
+             port fails the render.
+
+`--check` renders the three and compares them with the committed images,
+byte for byte, writing nothing; CI runs it (F44-079).
 
 Every value in them is synthetic (DIAGNOSTIC_PLAN.md Phase 31.2 field 12):
-no real hostname, token, key or DSN. Standard library only.
+no real hostname, token, key or DSN.
 """
 
 from __future__ import annotations
 
 import argparse
+import difflib
 import functools
+import html
 import http.server
 import json
 import os
@@ -41,8 +48,9 @@ from pathlib import Path
 from xml.sax.saxutils import escape
 
 ROOT = Path(__file__).resolve().parent.parent
-# culprit_model's subject builder is standard library only, so it is
-# imported from the source tree rather than making this script a project.
+# culprit_model imports pydantic, so this runs in api's environment
+# (`uv run --project api`, as `just readme-captures` does); the path makes
+# the source tree's copy the one imported.
 sys.path.insert(0, str(ROOT / "shared"))
 from culprit_model import subjects  # noqa: E402
 
@@ -162,13 +170,20 @@ def render_svg(lines: list[str]) -> str:
     )
 
 
-def run(argv: list[str], cwd: Path, env: dict[str, str] | None = None) -> list[str]:
+def run(
+    argv: list[str],
+    cwd: Path,
+    env: dict[str, str] | None = None,
+    expect: tuple[int, ...] = (0, 1),
+) -> list[str]:
     """Run a command and return its combined output as lines. A non-zero
-    exit is expected — `check` and `diff` exit 1 on findings."""
+    exit is expected — `check` and `diff` exit 1 on findings. Exit 3 (nothing
+    checked) is accepted only where a capture expects it, in `expect`; any
+    exit it does not expect fails the render."""
     result = subprocess.run(
         argv, cwd=cwd, env=env, capture_output=True, text=True, encoding="utf-8", check=False
     )
-    if result.returncode not in (0, 1):
+    if result.returncode not in expect:
         sys.exit(f"{' '.join(argv)} exited {result.returncode}:\n{result.stdout}{result.stderr}")
     lines = (result.stdout + result.stderr).rstrip("\n").splitlines()
     crashed = [line for line in lines if CRASHED_EXTRACTOR.search(line)]
@@ -198,12 +213,46 @@ def build_cli(into: Path) -> Path:
     return binary
 
 
+#: The environment every command here runs in, by name (Q58). diff.svg prints
+#: how many keys `env capture` saw, so every name is set on every machine:
+#: from the machine where it has one (uv, Go and Windows need theirs),
+#: otherwise from a fixed value; no other name is passed. The image shows
+#: only the count, which is the same everywhere.
+CAPTURE_ENV_NAMES = (
+    "PATH",
+    "SYSTEMROOT",
+    "HOME",
+    "USERPROFILE",
+    "LOCALAPPDATA",
+    "APPDATA",
+    "TEMP",
+    "TMP",
+)
+
+
+def _fallbacks() -> dict[str, str]:
+    # A name a machine lacks gets a directory that exists everywhere; never
+    # Path.home(), which itself reads the environment.
+    home = temp = tempfile.gettempdir()
+    return {
+        "PATH": os.defpath,
+        "SYSTEMROOT": r"C:\Windows",
+        "HOME": home,
+        "USERPROFILE": home,
+        "LOCALAPPDATA": home,
+        "APPDATA": home,
+        "TEMP": temp,
+        "TMP": temp,
+    }
+
+
 def base_env() -> dict[str, str]:
-    """Only what the tools need to start (uv's cache, Go's, the Windows
-    basics). `env capture` with the `process` adapter reads the
-    environment it runs in, so this is kept small and synthetic."""
-    keep = ("PATH", "SYSTEMROOT", "HOME", "USERPROFILE", "LOCALAPPDATA", "APPDATA", "TEMP", "TMP")
-    return {k: os.environ[k] for k in keep if k in os.environ}
+    """The fixed set of names the tools need to start (uv's cache, Go's, the
+    Windows basics), and nothing else. `env capture` with the `process`
+    adapter reads the environment it runs in, so this is small, synthetic
+    and the same set of names on every machine (Q58)."""
+    fallback = _fallbacks()
+    return {name: os.environ.get(name) or fallback[name] for name in CAPTURE_ENV_NAMES}
 
 
 TOY_MANIFEST = """\
@@ -303,14 +352,33 @@ class _Quiet(http.server.SimpleHTTPRequestHandler):
         pass
 
 
+#: The probe capture's server port, the GUIDE tour's (Q57). The port is
+#: printed in the image, so it is fixed: every run renders the same bytes,
+#: and CI can compare them with the committed image.
+PROBE_PORT = 8765
+
+
+def serve(handler: functools.partial) -> http.server.ThreadingHTTPServer:
+    """The probe capture's server on 127.0.0.1:PROBE_PORT, or a render that
+    fails saying the port is busy: never another port, which would change
+    the image."""
+    try:
+        return http.server.ThreadingHTTPServer(("127.0.0.1", PROBE_PORT), handler)
+    except OSError as err:
+        sys.exit(
+            f"127.0.0.1:{PROBE_PORT} is busy ({err.strerror or err}): the probe capture "
+            "serves on that port, so the image is the same on every run. "
+            "Free it and render again."
+        )
+
+
 def capture_probe(culprit: Path, toy: Path) -> list[str]:
     www = toy / "www"
     www.mkdir()
     (www / "health").write_text("ok\n", encoding="utf-8")
-    handler = functools.partial(_Quiet, directory=str(www))
-    server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), handler)
+    server = serve(functools.partial(_Quiet, directory=str(www)))
     threading.Thread(target=server.serve_forever, daemon=True).start()
-    base = f"http://127.0.0.1:{server.server_address[1]}"
+    base = f"http://127.0.0.1:{PROBE_PORT}"
     try:
         lines: list[str] = []
         # Targets built with the one sanctioned subject builder, never
@@ -352,6 +420,11 @@ def capture_probe(culprit: Path, toy: Path) -> list[str]:
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--print", action="store_true", help="print the captured text too")
+    parser.add_argument(
+        "--check",
+        action="store_true",
+        help="render, and compare with the committed images instead of writing them",
+    )
     args = parser.parse_args()
 
     for tool in ("go", "uv", "node"):
@@ -369,12 +442,42 @@ def main() -> int:
             "diff": capture_diff(culprit, toy),
             "probe": capture_probe(culprit, toy),
         }
+    if args.check:
+        return check(captures)
     for name, lines in captures.items():
         (OUT / f"{name}.svg").write_text(render_svg(lines), encoding="utf-8", newline="\n")
         print(f"wrote docs/captures/{name}.svg ({len(lines)} lines)")
         if args.print:
             print("\n".join(lines), end="\n\n")
     return 0
+
+
+def check(captures: dict[str, list[str]]) -> int:
+    """Compare a fresh render with the committed images, byte for byte
+    (F44-079): a README image that no run reproduces is drawn by hand."""
+    stale = []
+    for name, lines in captures.items():
+        committed = OUT / f"{name}.svg"
+        if committed.is_file() and committed.read_bytes() == render_svg(lines).encode("utf-8"):
+            print(f"docs/captures/{name}.svg: this run's, byte for byte")
+            continue
+        stale.append(name)
+        print(f"docs/captures/{name}.svg is not what this run renders:", file=sys.stderr)
+        old = shown_lines(committed.read_text(encoding="utf-8")) if committed.is_file() else []
+        for line in difflib.unified_diff(
+            old, [clip(line) for line in lines], "committed", "this run", lineterm="", n=0
+        ):
+            print(f"  {line}", file=sys.stderr)
+    if stale:
+        print("Run `just readme-captures` and commit the result.", file=sys.stderr)
+        return 1
+    return 0
+
+
+def shown_lines(svg: str) -> list[str]:
+    """The text an image shows, one entry per drawn line, for a readable diff."""
+    drawn = re.findall(r"<text[^>]*>(.*?)</text>", svg, re.S)
+    return [html.unescape(re.sub(r"<[^>]+>", "", line)) for line in drawn]
 
 
 if __name__ == "__main__":

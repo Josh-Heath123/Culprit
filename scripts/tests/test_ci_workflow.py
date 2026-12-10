@@ -653,6 +653,7 @@ PERMISSIONS = {
             "backup-restore": READ,
             "field-trial": READ,
             "documented-paths": READ,
+            "readme-captures": READ,
             "e2e": READ,
             "narration-parity": READ,
             "screens": READ,

@@ -96,8 +96,9 @@ server was taken offline). It waits for lint, typecheck, the tests, the
 image scans and the browser suite to pass, then copies
 `infra/docker-compose.prod.yml` + `infra/deploy.sh` to `~/culprit` on the
 VM (flattened — they land as `~/culprit/docker-compose.prod.yml` and
-`~/culprit/deploy.sh`, not under an `infra/` subdirectory) before running
-`deploy.sh` there over SSH. It never touches `.env.prod`.
+`~/culprit/deploy.sh`, not under an `infra/` subdirectory), and
+`scripts/backup.sh` + `scripts/restore.sh` to `~/culprit/scripts/`, before
+running `deploy.sh` there over SSH. It never touches `.env.prod`.
 
 Published images are pulled from `ghcr.io/<your-github-username>/culprit/*`
 — if your fork's GitHub Packages default to private, either flip them to
@@ -193,12 +194,18 @@ value if you're running it remotely, or SSH in and run it there.
 
 ## Upgrading
 
-Back up first, on the VM, from the directory that holds `scripts/` and
-`infra/`: `scripts/backup.sh` (see [Back up first](UPGRADING.md#back-up-first),
+Back up first, on the VM (see [Back up first](UPGRADING.md#back-up-first),
 and [Restoring a backup](UPGRADING.md#restoring-a-backup) for the way
-back). The deploy job copies only `infra/docker-compose.prod.yml` and
-`infra/deploy.sh` to the VM, so copy `scripts/backup.sh` and
-`scripts/restore.sh` there yourself the first time. Then push to `main`,
+back):
+
+```bash
+cd ~/culprit
+scripts/backup.sh --compose-file docker-compose.prod.yml --env-file .env.prod
+```
+
+The deploy job puts both scripts in `~/culprit/scripts/` (Phase 44 batch
+6b, Q54); a VM last deployed before that has neither until you copy them
+there or deploy once. The backup lands in `~/culprit/backups/`. Then push to `main`,
 and start the deploy by hand (step 6). `infra/.env.prod`
 is never touched by a deploy — a new required env var (a future phase
 adding one) needs a manual one-line addition to it before that deploy,

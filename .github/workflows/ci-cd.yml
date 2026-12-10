@@ -677,6 +677,33 @@ jobs:
       - name: Run the field-trial runbook as written
         run: python3 scripts/check_field_trial.py
 
+  # Phase 44 batch 6b continued (F44-079, Q57): the README's terminal
+  # captures, rendered from real runs and compared with the committed
+  # images byte for byte. The probe capture serves on 127.0.0.1:8765, so
+  # the image is the same on every run.
+  readme-captures:
+    needs: typecheck
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: "1.27"
+          cache-dependency-path: cli/go.sum
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "22"
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          enable-cache: true
+      # check.svg runs the Node extractor over cli/testdata/demo; without
+      # its node_modules the frontend's facts would turn into gaps.
+      - name: Install the Node extractor's dependencies
+        run: cd extractors/node && npm ci
+      - name: The README's captures are this run's
+        run: uv run --project api python scripts/render_captures.py --check
+
   # Phase 44 batch 6b (F44-081, -030, -067, -078): the GUIDE's tour and
   # INSTALL's first diagnosis, every command block as written, and what
   # they say happens has to happen. The tour's step 5 starts a Postgres in
@@ -767,15 +794,14 @@ jobs:
         env:
           QUICKSTART_HTTP_PORT: "8088"
         run: script -qefc "just quickstart" /dev/null
-      # F44-069: the control plane says which commit it runs, and it is this one.
-      - name: The api names the commit it was built from
-        run: |
-          # localhost, the quickstart's site address: Caddy answers any other
-          # host with an empty 200, which proves nothing.
-          health=$(curl -fsS http://localhost:8088/api/health)
-          echo "GET /api/health: $health"
-          python3 -c 'import json,sys; h=json.loads(sys.argv[1]); sys.exit(0 if h["commit"]==sys.argv[2] else 1)' \
-            "$health" "$(git rev-parse HEAD)"
+      # F44-069 and Q55: without a sign-in, GET /health answers status alone
+      # and GET /version is refused. Signed in, the agent's test below reads
+      # this commit from GET /version with the session it already holds, so
+      # this adds no sign-in to the job (F44-133). localhost, the
+      # quickstart's site address: Caddy answers any other host with an
+      # empty 200, which proves nothing.
+      - name: The api names no commit without a sign-in
+        run: python3 scripts/check_api_version.py http://localhost:8088/api "$(git rev-parse HEAD)"
       # F44-088: the request above came through Caddy on port 80; Caddy is
       # not root, and binds 80 only by its file capability.
       - name: Caddy serves as a user other than root
@@ -855,6 +881,14 @@ jobs:
         run: |
           docker compose -f infra/docker-compose.quickstart.yml --env-file infra/.env.prod logs --no-color api \
             | python3 scripts/request_sizes.py
+      # F44-133: every sign-in the steps above made, from the api's access
+      # log, with the most in any minute against the limit of ten. Always,
+      # so a 429 in a journey is counted where it happened.
+      - name: The job's sign-ins, against the limit
+        if: always()
+        run: |
+          docker compose -f infra/docker-compose.quickstart.yml --env-file infra/.env.prod logs --no-color api \
+            | python3 scripts/count_sign_ins.py
       - name: Keep the screenshots
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -1012,6 +1046,20 @@ jobs:
           target: "~/culprit"
           strip_components: 1
 
+      # Q54 (ruled 2026-12-08): the documented backup is on the host it
+      # backs up. Kept under scripts/, so a backup lands in ~/culprit/backups
+      # (backup.sh writes beside its own directory). Held by
+      # scripts/tests/test_deploy_copies.py.
+      - name: Copy the backup and restore scripts to the VM
+        uses: appleboy/scp-action@ff85246acaad7bdce478db94a363cd2bf7c90345 # v1.0.0
+        with:
+          host: ${{ secrets.SSH_HOST }}
+          username: ${{ secrets.SSH_USER }}
+          key: ${{ secrets.SSH_PRIVATE_KEY }}
+          port: ${{ secrets.SSH_PORT || 22 }}
+          source: "scripts/backup.sh,scripts/restore.sh"
+          target: "~/culprit"
+
       # Runs ON the VM (infra/deploy.sh), not from this runner against a
       # remote DB: pull images -> alembic upgrade head -> restart ->
       # health check. See deploy.sh for why that order is load-bearing.
@@ -1050,6 +1098,7 @@ jobs:
       - backup-restore
       - field-trial
       - documented-paths
+      - readme-captures
       - e2e
       - narration-parity
       - build

@@ -3,23 +3,28 @@
 
 set shell := ["bash", "-uc"]
 
+[doc("List the recipes, with what each does")]
 default:
     @just --list
 
 # Bring up local infra: Postgres+TimescaleDB+pgvector, Redis, Grafana+Tempo
+[doc("Start the development infrastructure: Postgres, Redis, Grafana, Tempo")]
 up:
     docker compose --env-file infra/.env -f infra/docker-compose.yml up -d
 
 # Tear down local infra
+[doc("Stop the development infrastructure, keeping its volumes")]
 down:
     docker compose --env-file infra/.env -f infra/docker-compose.yml down
 
 # Bring up infra, then run the API with autoreload
+[doc("Start the infrastructure, then the API with autoreload")]
 dev: up
     cd api && uv run uvicorn app.main:app --reload
 
 # Run every test suite: api (which also runs scripts/tests and
 # shared/tests), worker, mcp_server, the Go CLI, and both extractors.
+[doc("Run every test suite: the Python projects, the Go CLI, both extractors")]
 test:
     (cd api && uv run pytest)
     (cd worker && uv run pytest)
@@ -29,6 +34,7 @@ test:
     (cd extractors/node && npm test)
 
 # Apply database migrations
+[doc("Start the infrastructure and apply the database migrations")]
 migrate: up
     cd api && uv run alembic upgrade head
 
@@ -39,6 +45,7 @@ migrate: up
 # for no reason at all: .claude/hooks/fast_gates.sh lints every changed
 # Python file wherever it lives, so the hook was stricter than the gate
 # and caught pre-existing violations this recipe had never looked at.
+[doc("Lint every project")]
 lint:
     (cd api && uv run ruff check . ../shared ../scripts ../examples)
     (cd worker && uv run ruff check .)
@@ -62,6 +69,7 @@ lint:
     uvx --python 3.12 cffconvert@2.0.0 --validate -i CITATION.cff
 
 # Enforce module-isolation contracts (e.g. anomaly detection vs RAG/LLM)
+[doc("Check the module-isolation contracts (import-linter)")]
 lint-imports:
     # PYTHONIOENCODING: import-linter draws its progress spinner with
     # `rich`, which emits emoji. On Windows, with stdout redirected,
@@ -77,6 +85,7 @@ lint-imports:
 # ORM columns. Run via api's own venv (not a bare `python`/`python3` off
 # PATH, which isn't reliably named the same across dev machines and CI) —
 # the script only needs a working interpreter, api's is as good as any.
+[doc("Fail if the worker's tables drift from the API's ORM models")]
 check-schema-drift:
     uv run --project api python scripts/check_schema_drift.py
 
@@ -85,6 +94,7 @@ check-schema-drift:
 # lint-imports -- the two enforce the same boundary from different angles:
 # import-linter follows the installed import graph of one uv project,
 # this walks source text across all of them.
+[doc("Fail if a deterministic package imports an LLM or embedding client")]
 check-no-llm-imports:
     uv run --project api python scripts/check_no_llm_imports.py
 
@@ -92,18 +102,21 @@ check-no-llm-imports:
 # changing on only one side, or a migration whose upgrade()/downgrade() aren't
 # structurally symmetric (Phase 22). Same reasoning as check-schema-drift
 # above for running via api's own venv rather than a bare python/python3.
+[doc("Fail on coupled files changed alone, or a migration not symmetric")]
 check-invariants:
     uv run --project api python scripts/check_coupled_files.py
     uv run --project api python scripts/check_migration_symmetry.py
 
 # Phase 33 part 3: every "cannot" in docs/SECURITY.md names a test that
 # exists. Offline and instant.
+[doc("Check that every cannot-claim in docs/SECURITY.md names a test")]
 check-security-doc:
     uv run --project api python scripts/check_security_doc.py
 
 # Fail if a repo-wide check's declared roots don't actually cover the
 # repository (Phase 27, standing invariant 9). Cheap and offline -- the
 # roots are read from the checks themselves, nothing is executed.
+[doc("Fail if a repository-wide check's roots miss part of the repository")]
 check-scan-coverage:
     uv run --project api python scripts/check_scan_coverage.py
 
@@ -112,21 +125,25 @@ check-scan-coverage:
 # downgrade base -> upgrade head. NOT part of `check-invariants` above:
 # it needs Docker and takes ~40s, where everything there is instant and
 # offline. Its own CI job for the same reason.
+[doc("Round-trip the migration chain against a real database (Docker)")]
 check-migration-round-trip:
     uv run --project api python scripts/check_migration_round_trip.py
 
 # A backup taken and restored as docs/UPGRADING.md says, every table's rows
 # compared (F44-017). Needs Docker; two Postgres containers, removed after.
+[doc("Back up and restore as docs/UPGRADING.md says, and compare (Docker)")]
 check-backup-restore:
     uv run --project api python scripts/check_backup_restore.py
 
 # docs/FIELD_TRIAL.md's commands, as written, against a vendored third-party
 # project; fails on any write into it (F44-019). Needs `just cli-build` and uv.
+[doc("Run docs/FIELD_TRIAL.md as written against a vendored project")]
 check-field-trial:
     python3 scripts/check_field_trial.py
 
 # The GUIDE's tour and INSTALL's first diagnosis, every block as written
 # (F44-081). Needs `just cli-build`, uv, python3 and Docker; about five minutes.
+[doc("Run the GUIDE's tour and INSTALL's first diagnosis as written")]
 check-documented-paths:
     uv run --project api python scripts/check_documented_paths.py
 
@@ -142,6 +159,7 @@ check-documented-paths:
 # Build the culprit binary for this machine into cli/bin/
 # The output is culprit.exe on Windows (go env GOEXE) and culprit elsewhere
 # (F44-016): PowerShell and MCP clients look for culprit.exe.
+[doc("Build the culprit binary for this machine into cli/bin/")]
 cli-build:
     cd cli && CGO_ENABLED=0 go build -trimpath -ldflags "-s -w -X main.Version=$(cat ../VERSION)" -o bin/culprit$(go env GOEXE) ./cmd/culprit
 
@@ -149,6 +167,7 @@ cli-build:
 # catalogue, which `GET /probes` serves — from the binary's own. Never edit
 # that file by hand: TestTheAPICatalogueIsGeneratedFromTheBinary
 # (cli/cmd/culprit) compares the whole document with what this writes.
+[doc("Regenerate the API's probe catalogue from the binary's own")]
 probe-catalogue:
     cd cli && go run ./cmd/culprit probe --list --format json > ../api/app/readings/catalogue.json
 
@@ -157,8 +176,15 @@ probe-catalogue:
 # the README is drawn by hand. Needs Go, uv and Node, and `npm ci` in
 # extractors/node once. Read the diff before committing it: it is the
 # README's evidence.
+[doc("Regenerate the README's terminal captures from real runs")]
 readme-captures:
-    uv run --no-project python scripts/render_captures.py
+    uv run --project api python scripts/render_captures.py
+
+# Render the README's captures and compare them with the committed images,
+# byte for byte, as CI does (F44-079). Needs port 8765 free.
+[doc("Compare a fresh render of the README's captures with the committed")]
+check-readme-captures:
+    uv run --project api python scripts/render_captures.py --check
 
 # Render the README's hero (docs/brand/hero-dark.png, hero-light.png) and
 # the social preview from docs/brand/hero.html, with the Playwright and
@@ -167,10 +193,12 @@ readme-captures:
 # tokens, its figure scripts/accuracy_readme.py's; it records the figure
 # in docs/brand/hero.json, which test_accuracy_readme.py holds to the
 # fault library's committed results.
+[doc("Render the README's hero and social preview from docs/brand/hero.html")]
 readme-hero:
     node scripts/render_hero.mjs
 
 # Cross-compile every released platform into cli/dist/ (what CI publishes)
+[doc("Cross-compile every released platform into cli/dist/")]
 cli-release:
     #!/usr/bin/env bash
     set -euo pipefail
@@ -187,6 +215,7 @@ cli-release:
     done
     ls -la dist/
 
+[doc("Run the Go CLI's tests")]
 cli-test:
     cd cli && go test ./...
 
@@ -217,16 +246,19 @@ cli-test:
 # The Phase 29 audit caught it. Every self-check recipe below therefore
 # goes through `_self-check-env`, and none of them invokes the binary
 # directly.
+[doc("Run culprit check on this repository, failing on degrades or worse")]
 self-check *ARGS:
     @just _self-check-env --fail-on=degrades {{ARGS}}
 
 # The same, as the SARIF file CI uploads for pull-request annotations.
+[doc("Write the self-check as culprit.sarif, the file CI uploads")]
 self-check-sarif:
     @just _self-check-env --fail-on=degrades --format sarif --output ../culprit.sarif
 
 # The §0.1 coverage report: subjects only one source describes, where
 # nothing could ever catch a mistake. Not defects — a map of where this
 # repository is unverifiable.
+[doc("Report where this repository is unverifiable: one source per subject")]
 self-check-coverage:
     @just _self-check-env --fail-on=any --unverifiable
 
@@ -241,17 +273,14 @@ _self-check-env *ARGS:
     done
     cd cli && exec go run ./cmd/culprit check -f ../culprit.yaml {{ARGS}}
 
-# gofmt is the whole lint story for Go -- `go vet` catches the rest.
 # Phase 30: `culprit diff` end to end against two real Compose projects
 # (cli/testdata/demo/environments). Pulls postgres:16-alpine and two
 # alpine images; needs Docker, uv and node. CI runs the same test in the
 # `cli` job.
+[doc("Test culprit diff against two real Compose projects (Docker)")]
 cli-test-docker:
     cd cli && CULPRIT_DOCKER_TESTS=1 go test ./cmd/culprit -run TestEnvironmentDiffAgainstRealContainers -v
 
-# Phase 30: the Kubernetes adapter against a kind cluster. Creates the
-# cluster if it does not exist, applies cli/testdata/kind/fixture.yaml,
-# and runs the capture test against it. Needs kind, kubectl and Docker.
 # Phase 32's fault library: every fault the demo services can be given
 # (demo-services/faults/), walked by `culprit diagnose` from inside the
 # vantage container, against cli/testdata/faultlib/expected.json. The
@@ -259,6 +288,7 @@ cli-test-docker:
 # Docker; also a CI job.
 # Writes cli/testdata/faultlib/results.json when every case passes: the
 # results the README's number is rendered from (just accuracy-readme).
+[doc("Inject, diagnose, fix and verify every fault in the library (Docker)")]
 fault-library:
     cd cli && CULPRIT_FAULT_LIBRARY=1 CULPRIT_FAULT_LIBRARY_RESULTS="$(pwd)/testdata/faultlib/results.json" go test -count=1 ./cmd/culprit -run TestTheFaultLibrary -v -timeout 30m
 
@@ -266,9 +296,14 @@ fault-library:
 # library's committed results (scripts/accuracy_readme.py). CI fails if
 # either is stale: the library's run must reproduce results.json, and the
 # README must be what this renders from it.
+[doc("Render the README's accuracy section from the fault library's results")]
 accuracy-readme:
     uv run --project api python scripts/accuracy_readme.py
 
+# Phase 30: the Kubernetes adapter against a kind cluster. Creates the
+# cluster if it does not exist, applies cli/testdata/kind/fixture.yaml,
+# and runs the capture test against it. Needs kind, kubectl and Docker.
+[doc("Test the Kubernetes capture against a kind cluster")]
 cli-test-kind:
     #!/usr/bin/env bash
     set -euo pipefail
@@ -277,6 +312,8 @@ cli-test-kind:
     kubectl --context kind-culprit-capture -n culprit-capture rollout status deployment/orders-api --timeout=180s
     cd cli && CULPRIT_KIND_TESTS=1 CULPRIT_KIND_CONTEXT=kind-culprit-capture go test ./internal/capture -run TestKubernetesCaptureAgainstKind -v
 
+# gofmt is the whole lint story for Go -- `go vet` catches the rest.
+[doc("Check the Go code with gofmt and go vet")]
 cli-lint:
     #!/usr/bin/env bash
     set -euo pipefail
@@ -293,11 +330,13 @@ cli-lint:
 # READ THE DIFF before committing it: a golden file records what the
 # extractor currently believes, and updating one without looking is how
 # a regression becomes the new expectation.
+[doc("Rewrite the CLI's golden files; read the diff before committing")]
 cli-golden-update:
     cd cli && go test ./internal/extract/... -run TestGoldenFixtures -update
 
 # The two extractor plugins, tested in their own languages against the
 # same fixture corpus the Go golden tests use.
+[doc("Run the Python and Node extractors' own tests")]
 extractors-test:
     (cd extractors/python && uv run pytest)
     (cd extractors/node && npm test)
@@ -323,6 +362,7 @@ extractors-test:
 # schema-dump step already set, for the same reason -- api/app/*/config.py
 # reads them at import time, and introspecting a FastAPI app means
 # importing it. Nothing here connects to anything.
+[doc("Print culprit intent over this repository")]
 intent *ARGS:
     #!/usr/bin/env bash
     set -euo pipefail
@@ -335,6 +375,7 @@ intent *ARGS:
 
 # Type-check all projects. `../shared` rides along on api's pyright for
 # the same reason it rides along on api's ruff (see `lint` above).
+[doc("Type-check every project")]
 typecheck:
     (cd api && uv run pyright . ../shared)
     (cd worker && uv run pyright)
@@ -343,27 +384,34 @@ typecheck:
     (cd extractors/python && uv run pyright)
 
 # Demo services (Phase 2) — run each in its own terminal
+[doc("Run the demo inventory-service on port 8002")]
 demo-inventory:
     cd demo-services && uv run uvicorn inventory_service.main:app --port 8002 --reload
 
+[doc("Run the demo payments-service on port 8003")]
 demo-payments:
     cd demo-services && uv run uvicorn payments_service.main:app --port 8003 --reload
 
+[doc("Run the demo order-service on port 8001")]
 demo-order:
     cd demo-services && uv run uvicorn order_service.main:app --port 8001 --reload
 
 # Steady baseline traffic against order-service
+[doc("Send steady baseline traffic to the demo order-service")]
 demo-load:
     cd demo-services && uv run python load_generator.py
 
 # Trigger/inspect fault injection, e.g.: just demo-fault latency inventory-service --delay-ms 800 --duration-s 30
+[doc("Inject or inspect a demo fault: just demo-fault latency inventory-service")]
 demo-fault *ARGS:
     cd demo-services && uv run python fault_cli.py {{ARGS}}
 
 # Ingestion pipeline (Phase 3)
+[doc("Run the telemetry ingest gateway on port 8010")]
 ingest-gateway:
     cd api && uv run uvicorn app.ingest_gateway.main:app --port 8010 --reload
 
+[doc("Run the worker's queue consumer (arq)")]
 consumer:
     cd worker && uv run arq app.main.WorkerSettings
 
@@ -373,12 +421,14 @@ consumer:
 # package (pyproject.toml beside __init__.py, not one level above it),
 # so `python -m mcp_server` needs a cwd *above* the package directory to
 # resolve `import mcp_server` at all.
+[doc("Run the Culprit MCP server over stdio")]
 mcp-server:
     uv run --project mcp_server python -m mcp_server
 
 # RAG + root-cause narrative (Phase 6) — embed and store the seed
 # postmortem fixtures. Idempotent; safe to re-run after editing
 # worker/app/rag/seed_postmortems.py. Requires VOYAGE_API_KEY in worker/.env.
+[doc("Embed and store the seed postmortems (needs VOYAGE_API_KEY)")]
 seed-postmortems:
     cd worker && uv run python -m scripts.seed_postmortems
 
@@ -387,11 +437,13 @@ seed-postmortems:
 #   just apply-model demo-services/culprit.yaml
 #   just apply-model demo-services/culprit.yaml --prune
 #   just apply-model --export > culprit.yaml
+[doc("Apply a declarative system model from a culprit.yaml, or export one")]
 apply-model *ARGS:
     cd api && uv run python -m scripts.apply_model {{ARGS}}
 
 # Create a user (Phase 16) — the only way to create the *first* admin;
 # prompts for the password. e.g.: just create-user operator --role admin
+[doc("Create a user: the only way to create the first admin")]
 create-user *ARGS:
     cd api && uv run python -m scripts.create_user {{ARGS}}
 
@@ -409,15 +461,18 @@ create-user *ARGS:
 # `just generate-types` (and therefore `just frontend`, `just
 # frontend-build` and the frontend's Docker build) only worked on a
 # machine that already had a hand-written api/.env.
+[doc("Regenerate the frontend's API types from the API's OpenAPI schema")]
 generate-types:
     cd api &&       JWT_SECRET_KEY=local-schema-dump-not-a-real-secret       INGEST_GATEWAY_DATABASE_URL=postgresql+asyncpg://unused:unused@localhost:5432/unused       API_READER_DATABASE_URL=postgresql+asyncpg://unused:unused@localhost:5432/unused       REGISTRY_ADMIN_DATABASE_URL=postgresql+asyncpg://unused:unused@localhost:5432/unused       AUTH_SERVICE_DATABASE_URL=postgresql+asyncpg://unused:unused@localhost:5432/unused       POSTMORTEM_WRITER_DATABASE_URL=postgresql+asyncpg://unused:unused@localhost:5432/unused       FACT_WRITER_DATABASE_URL=postgresql+asyncpg://unused:unused@localhost:5432/unused       CAPTURE_WRITER_DATABASE_URL=postgresql+asyncpg://unused:unused@localhost:5432/unused       PROBE_WRITER_DATABASE_URL=postgresql+asyncpg://unused:unused@localhost:5432/unused       INVESTIGATION_WRITER_DATABASE_URL=postgresql+asyncpg://unused:unused@localhost:5432/unused       AGENT_ADMIN_DATABASE_URL=postgresql+asyncpg://unused:unused@localhost:5432/unused       AGENT_REGISTRAR_DATABASE_URL=postgresql+asyncpg://unused:unused@localhost:5432/unused       AGENT_GATEWAY_DATABASE_URL=postgresql+asyncpg://unused:unused@localhost:5432/unused       VERIFICATION_WRITER_DATABASE_URL=postgresql+asyncpg://unused:unused@localhost:5432/unused       uv run python -m scripts.dump_openapi_schema > ../frontend/openapi.schema.json
     cd frontend && npm run generate-types
 
 # Frontend dev server (Phase 8) — talks to the dashboard API from `just dev`
 # (Phase 7, port 8000 by default), configurable via frontend/.env's VITE_API_URL.
+[doc("Run the dashboard's development server")]
 frontend: generate-types
     cd frontend && npm run dev
 
+[doc("Build the dashboard for production")]
 frontend-build: generate-types
     cd frontend && npm run build
 
@@ -429,6 +484,7 @@ frontend-build: generate-types
 # re-run: infra/.env.prod is generated once and reused, and
 # docker-compose.quickstart.yml's `bootstrap` service is itself
 # idempotent (see its own comments).
+[doc("Build and start Culprit with the demo services, and diagnose a fault")]
 quickstart:
     #!/usr/bin/env bash
     set -euo pipefail
@@ -656,17 +712,12 @@ quickstart:
     echo "The fault is still in place. To restore order-service's real token:"
     echo "  just quickstart"
 
-# End-to-end journeys in a browser (Phase 32.1), against the stack `just
-# quickstart` started: sign in, open and read investigations, the
-# partial-diagnosis wording, keyboard-only, and the screenshots at four
-# widths. Seeds the three partial investigations itself. The credentials go
-# to Playwright as environment, never argv. Needs `npx playwright install
-# chromium` once.
 # Phase 33 part 2: the agent end to end, against a running quickstart. The
 # agent runs inside the fault library's order-service, in a Compose network
 # it shares with nothing of the control plane's, and reaches the API through
 # the host's published port (cli/cmd/culprit/agent_e2e_test.go). Needs
 # Docker, Go and `just quickstart` first.
+[doc("Run the agent end to end against a running quickstart")]
 agent-e2e:
     #!/usr/bin/env bash
     set -euo pipefail
@@ -674,6 +725,9 @@ agent-e2e:
     read_env() { grep -E "^$1=" infra/.env.prod | cut -d= -f2- | sed 's/\$\$/$/g'; }
     export CULPRIT_E2E_BASE_URL="http://localhost:$port"
     export CULPRIT_AGENT_CONTROL_PLANE="http://host.docker.internal:$port/api"
+    # Q55, F44-133: the commit the quickstart was built from, which the test
+    # reads from GET /version with the session it already holds.
+    export CULPRIT_E2E_COMMIT="$(git rev-parse HEAD)"
     CULPRIT_E2E_USERNAME=$(read_env QUICKSTART_ADMIN_USERNAME)
     CULPRIT_E2E_PASSWORD=$(read_env QUICKSTART_ADMIN_PASSWORD)
     export CULPRIT_E2E_USERNAME CULPRIT_E2E_PASSWORD
@@ -686,6 +740,7 @@ agent-e2e:
 
 # Phase 34 part 2: the investigation `just agent-e2e` verified through an
 # agent — a wrong fix, then the right one — on its page in the browser.
+[doc("Check, in the browser, the investigation agent-e2e verified")]
 e2e-verified:
     #!/usr/bin/env bash
     set -euo pipefail
@@ -697,9 +752,17 @@ e2e-verified:
 # Kubernetes recipe in the kind cluster KIND_CLUSTER, paired and Ready. (The
 # Compose recipe runs in `just e2e`, paired from the browser.) Needs kind,
 # kubectl, sudo and `just quickstart` first.
+[doc("Test the agent's Kubernetes and systemd recipes against a quickstart")]
 agent-recipes:
     bash scripts/check_agent_recipes.sh
 
+# End-to-end journeys in a browser (Phase 32.1), against the stack `just
+# quickstart` started: sign in, open and read investigations, the
+# partial-diagnosis wording, keyboard-only, and the screenshots at four
+# widths. Seeds the three partial investigations itself. The credentials go
+# to Playwright as environment, never argv. Needs `npx playwright install
+# chromium` once.
+[doc("Run the browser journeys (Playwright) against a running quickstart")]
 e2e *ARGS:
     #!/usr/bin/env bash
     set -euo pipefail
@@ -722,6 +785,7 @@ e2e *ARGS:
 # in as its generated admin, as `just e2e` is. CI runs it only when started
 # by hand (ci-cd.yml's `screens`). Writes $CULPRIT_SCREENS_DIR, default
 # frontend/screens/.out.
+[doc("Screenshot every dashboard route at three widths, for review")]
 screens:
     #!/usr/bin/env bash
     set -euo pipefail
@@ -738,12 +802,14 @@ screens:
 
 # Fail if a redesigned page styles itself with anything but the design
 # tokens (Phase 32.1): no raw colour, palette colour or arbitrary value.
+[doc("Fail if a page styles itself with anything but the design tokens")]
 check-frontend-tokens:
     uv run --project api python scripts/check_frontend_tokens.py
 
 # Tear down the local quickstart (containers + demo profile; named
 # volumes, and infra/.env.prod / demo-services/.env, are left in place so
 # a following `just quickstart` doesn't regenerate secrets or keys).
+[doc("Stop the quickstart, keeping its volumes and secrets")]
 quickstart-down:
     docker compose -f infra/docker-compose.quickstart.yml --env-file infra/.env.prod --profile demo --profile narrator-stub down
 
@@ -752,5 +818,6 @@ quickstart-down:
 #   just bootstrap-env --domain example.com
 # `just quickstart` calls scripts/bootstrap_env.py --local directly
 # instead of this recipe (no prompts needed there).
+[doc("Generate infra/.env.prod for a real install (prompts for DOMAIN)")]
 bootstrap-env *ARGS:
     MSYS_NO_PATHCONV=1 docker run --rm -it -v "$(pwd):/repo" -w /repo python:3.12-slim python scripts/bootstrap_env.py {{ARGS}}

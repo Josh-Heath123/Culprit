@@ -283,12 +283,21 @@ async def observability_middleware(
         return response
 
 
-# F44-069: which version and commit this control plane runs, for a bug
-# report and for a person checking what a deploy put there. No credential
-# and no database: it answers whenever the process does. See app/version.py.
+# Status only, for anyone and for the compose health checks: no credential
+# and no database, so it answers whenever the process does. Q55 (ruled
+# 2026-12-08): the version and commit are not here, because a public commit
+# tells anyone which advisories apply to this server.
 @app.get("/health")
 async def health() -> dict[str, str]:
-    return {"status": "ok", "version": VERSION, "commit": commit()}
+    return {"status": "ok"}
+
+
+# F44-069, behind a sign-in since Q55: which version and commit this control
+# plane runs, for a bug report and for a person checking what a deploy put
+# there. Any signed-in user; no database beyond the sign-in. See app/version.py.
+@app.get("/version", dependencies=[Depends(require_auth)])
+async def version() -> dict[str, str]:
+    return {"version": VERSION, "commit": commit()}
 
 
 app.include_router(auth_router)

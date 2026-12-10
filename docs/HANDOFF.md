@@ -64,11 +64,11 @@ wrong architectural turn gets caught before it is built on.
 | | |
 |---|---|
 | Plan of record | `docs/FIELD_READINESS_PLAN.md` (Phase 44), from 2026-11-21: the audit and optimisation of the whole application before the first field trial. `docs/DELIVERY_PLAN.md` (40–43), `docs/PERFORMANCE_PLAN.md` (36–39) and `docs/DIAGNOSTIC_PLAN.md` (26–35) are complete; D1–D8, the standing invariants and P1–P8 still bind. |
-| Current phase | **44, batch 6b — documentation and the runbook** — `awaiting decision` (Q57). Step 0 and decisions 2 to 4 done, each red first, CI green on the merge result (§5); stopped at decision 5 as the brief says, because `probe.svg` is not byte-stable; decisions 5 to 8 not started. PR #91, a draft. |
-| Previous phase | **44, batch 6a — a safe first run — merged as `9f91380` (PR #90) and signed off 2026-12-08.** Step 0's run on `main` (47916850353) and the push run 48021448989 green on every job; Q54 to Q56 ruled; eight mutations by the architecture session red, one survivor (F44-130). Recorded in `FIELD_READINESS_PLAN.md` §6, "Review of batch 6a". |
+| Current phase | **44, batch 6b, continued** — `awaiting sign-off`. Q58 ruled 2026-12-09 with F44-132 and F44-133; every decision done (2 to 6), each red first; F44-132 measured and raised as Q59; Q60 raised; neither blocks. CI green on the merge result (§5). PR #92. |
+| Previous phase | **44, batch 6b's first part — merged as `8b4eb8f` (PR #91); decisions 2 to 4 signed off 2026-12-08.** The run stopped at decision 5 on Q57, as briefed; the pull request was merged with decisions 2 to 4 complete. Runs 48024288833 and 48044762004 green; Q57 ruled; F44-131 added. Recorded in `FIELD_READINESS_PLAN.md` §6, "Review of batch 6b, first part". |
 | Deploy | **Paused, 2026-11-05 — Joshua's decision.** `culprit-vm` is taken offline: it had served an unpatched, pre-Phase-14 API publicly since August. From Phase 32.2, `deploy` runs only when started by hand. Phase 33 builds against a local control plane; "deploy must be green by Phase 33" (2026-09-12) is superseded (`DIAGNOSTIC_PLAN.md`, Phase 33, "Added 2026-11-05"). |
-| Branch | `phase-44-b6b`, to be cut from `origin/main` = `9f91380`. Its first commit is the review, signed: `git apply ../phase-44-b6b-review.patch`, then `git commit -F ../phase-44-b6b-review.txt` (`docs/FIELD_READINESS_PLAN.md`, `docs/HANDOFF.md`, `CLAUDE.md`). Scratch work goes to `../audit-44/`, never into the repository. Open a draft pull request and mark it ready when the run report is committed; if the run stops on a question, it stays a draft. Run `just lint`, the full typecheck and the self-check before every push, and the local gates one at a time, in the foreground. Do not stage `shared/uv.lock`. Do not run the fault library locally. |
-| Blocking questions | **Q57** (§3): how `probe.svg` is made byte-stable. |
+| Branch | `phase-44-b6b-2`, to be cut from `origin/main` = `8b4eb8f`. Its first commit is the review, signed: `git apply ../phase-44-b6b-2-review.patch`, then `git commit -F ../phase-44-b6b-2-review.txt` (`docs/FIELD_READINESS_PLAN.md`, `docs/HANDOFF.md`, `CLAUDE.md`). Scratch work goes to `../audit-44/`, never into the repository. Open a draft pull request and mark it ready when the run report is committed; if the run stops on a question, it stays a draft. Run `just lint`, the full typecheck and the self-check before every push, and the local gates one at a time, in the foreground. Do not stage `shared/uv.lock`. Do not run the fault library locally. |
+| Blocking questions | None. Q59 and Q60 (§3) are open and block nothing. |
 
 ---
 
@@ -79,7 +79,8 @@ is never reused.
 
 | # | Question | Raised | Blocks |
 |---|---|---|---|
-| Q57 | **The README's probe capture is not byte-stable, so CI cannot compare it** (decision 5, F44-079). `scripts/render_captures.py`'s throwaway server binds port 0, and the port is printed five times in `probe.svg` (committed 36245; two renders on this branch, 22331 and 44643). `check.svg` and `diff.svg` are byte-stable: two renders equal each other and the committed files. Options: (a) serve on a fixed port, such as the tour's 8765: the image stays exactly what ran, and a busy port fails the render, saying so; (b) rewrite the port in the image: no longer verbatim, against Phase 31.2's rule that nothing in the README is drawn by hand; (c) mask the port in CI's comparison only: the committed image keeps a port no run reproduces. Recommended: (a). | 2026-12-08, batch 6b, decision 5 | Decisions 5 to 8 of batch 6b. |
+| Q59 | **The fault library's n-plus-one-shared went inconclusive once (F44-132, measured as ruled).** Every CI/CD run created since 2026-11-26: 48 runs, 196 fault-library jobs, 187 logs read (9 unavailable: runs 48060562621 shards 1-4, 47875067592 shards 1-4, 47871416079 shard 3). Verify verdicts: verified 468, not_resolved 187, inconclusive 142, changed_underneath 47, regressed 47. 141 of the 142 are the three cases that expect it every run (auth-audience-ungranted, latency-unbudgeted, verify/no-change-named, 47 each); the other is n-plus-one-shared in run 48070977669 attempt 1, job 147493619965, the only failed fault-library job in the window. Latency readings: 187 fail and 187 pass when measured, as the cases expect; at verify 1,027 pass, 278 fail (the wrong-fix cases), 1 inconclusive: that job's GET /products/details, slowest 25.9 ms of 50 against a p95 budget of 25 ms (with 50 samples a pass needs the slowest within budget). That route's 93 passing verify readings: slowest at most 15.8 ms, median 5.7 ms. So: 1 in 94 for this reading, from a single slow sample. Options: (a) more samples for this case's verify, so one slow sample cannot hold the bound; (b) a wider budget or a lighter case (changes the demo); (c) record inconclusive as an outcome this case may give. Nothing was changed. Evidence: ../audit-44/b6b2/f132/. | 2026-12-09, batch 6b continued (as ruled) | Nothing. |
+| Q60 | **The e2e job's sign-ins are within the login limit with no margin (F44-133).** The new step counts them: run 48283002680, e2e (none) 14, at most 10 in 60 s, the limit being 10; run 48287224178, 14, at most 9; e2e (stub) 21, at most 9 in both; none refused. The burst is the browser journeys' own sign-ins (agents, investigations, narration and tour specs within seconds), which predate this batch; the agent's test signs in once inside the same minute. An eleventh fails the step, so a regression is caught, but the job can go red on timing alone. Options: (a) the journeys sign in once and reuse the session (Playwright storage state); (b) leave it, the step names the cause when it happens. Recommended: (a). The limit is unchanged. | 2026-12-09, batch 6b continued | Nothing. |
 
 ---
 
@@ -139,7 +140,8 @@ Status values: `not started` · `in progress` · `gates red` · `awaiting decisi
 | 44, batch 4 | Gates that are gates | **complete** (PR #80, `d88008d`) | **Signed off 2026-12-07** (architecture session): runs 47825745104 (the merge result) and 47828621932 (the report) green on every job, read from GitHub; every commit Verified; the run's mutations confirmed and eleven of its own, nine red and two surviving (F44-094, F44-095, to batch 5); Q50 ruled. `main`'s push run 47848080121: green on every job, `publish` after `gate`. Recorded in `FIELD_READINESS_PLAN.md` §6. |
 | 44, batch 5 | The interface | **complete** (PR #89, `6648538`) | **Signed off 2026-12-07** (architecture session), subject to batch 6a's step 0: runs 47875088877 (the merge result) and 47878494110 (the report) green on every job; every commit Verified; four mutations of its own red and one survivor (F44-129); `main`'s push run 47899982749 did not start (GitHub's, attributed). Q51 to Q53 ruled. Recorded in `FIELD_READINESS_PLAN.md` §6. |
 | 44, batch 6a | A safe first run | **complete** (PR #90, `9f91380`) | **Signed off 2026-12-08** (architecture session): step 0's run 47916850353 on `main` and runs 48017119422 (the merge result) and 48019340754 (the report) green on every job; every commit Verified; eight mutations of its own red, one survivor (F44-130); `main`'s push run 48021448989 green on every job, `publish` after `gate`. Q54 to Q56 ruled. Recorded in `FIELD_READINESS_PLAN.md` §6. |
-| 44, batch 6b | Documentation and the runbook | **awaiting decision** (Q57; PR #91, a draft) | Run 2026-12-08: step 0 (main's run 48021448989 read by id, green; no Dependabot pull request open); decisions 2 to 4 done, every new test or gate red first, two new CI jobs (field-trial, documented-paths); stopped at decision 5 on Q57; 5 to 8 not started. CI green on the merge result (§5). |
+| 44, batch 6b | Documentation and the runbook | **first part complete** (PR #91, `8b4eb8f`) | **Decisions 2 to 4 signed off 2026-12-08** (architecture session): stopped at decision 5 on Q57 as briefed, then merged; runs 48024288833 and 48044762004 green on every job; every commit Verified; Q57 ruled; F44-131 added. Decisions 5 to 8 move to "Batch 6b, continued". |
+| 44, batch 6b, continued | Documentation and the runbook, continued | **awaiting sign-off** (PR #92) | Runs 2026-12-08 and -09: step 0; decisions 2 to 6, each new test or gate red first; Q58 ruled and done (diff.svg the same on Linux); F44-133 fixed with the sign-ins counted; F44-132 measured, Q59; Q60 raised; run 48287224178 green on every job (§5). |
 
 **Standing task, not a phase — new advisories should be found on `main`, not
 mid-phase.** *(Folded into Phase 32.2, 2026-11-05.)* Three times now — OpenSSL in September, then PyJWT, certifi and
@@ -171,146 +173,154 @@ Claude Code overwrites this section at the end of every `/next`. Earlier
 reports are in `git log -p docs/HANDOFF.md`.
 
 ```
-Phase:        44, batch 6b — documentation and the runbook (FIELD_READINESS_PLAN.md §6)
-Branch:       phase-44-b6b, cut from origin/main = 9f91380. 20af27b the review
-              (../phase-44-b6b-review.patch, .txt; git apply --check clean;
-              signed), then one commit per decision. PR #91, a draft.
-Run:          2026-12-08, by the owner's instruction (the brief).
-Status:       STOPPED AT DECISION 5, on Q57, as the brief says: "If a capture
-              is not byte-stable from run to run, stop and raise it." probe.svg
-              is not. Step 0 and decisions 2 to 4 done, each new test or gate
-              red first; decisions 5 (beyond the measurement), 6, 7 and 8 NOT
-              STARTED. The PR stays a draft. The dashboard unchanged; the
-              fault library's results.json unchanged (CI); not run locally.
-              Nothing published, released or deployed; deploy not run; the
-              ruleset untouched; shared/uv.lock never staged. Every commit
-              signed (G).
+Phase:        44, batch 6b continued (FIELD_READINESS_PLAN.md §6, "Batch 6b,
+              continued"), with the rulings of 2026-12-09 (../q58-ruling.md:
+              Q58, F44-132, F44-133)
+Branch:       phase-44-b6b-2, cut from origin/main = 8b4eb8f (still main on
+              2026-12-09). 7f5f26f the review (../phase-44-b6b-2-review.patch,
+              .txt; git apply --check clean; signed), then one commit per
+              decision, fixes from CI each in a commit of its own. PR #92.
+Run:          2026-12-08 and -09, by the owner's instructions (the brief, then
+              the Q58 ruling).
+Status:       EVERY DECISION DONE, each new test or gate red first: step 0,
+              2 (with Q57 and Q58), 3, 4 (Q54, Q55, and F44-133 as ruled), 5
+              (F44-130), 6 (F44-131); F44-132 measured and raised as Q59.
+              CI green on the merge result (run 48287224178 on 43ac92b; the
+              report's own run is given with the PR). Two questions raised,
+              neither blocking: Q59 (F44-132, as ruled) and Q60 (the e2e
+              job's sign-ins are within the limit with no margin: 10 of 10
+              in one minute in one run, 9 in the next, from the browser
+              journeys, which predate this batch). The dashboard unchanged; results.json unchanged (CI; never run
+              locally). Deploy changed, never run; nothing published,
+              released or deployed; the ruleset untouched; shared/uv.lock
+              never staged. Every commit signed (G).
 
 STEP 0
-  main's push run 48021448989 on 9f91380, read by id: success. Its 30 jobs
-  are 26 success and 4 skipped by design (screens, deploy, and the skipped
-  halves of the reusable build and publish workflows: build / publish,
-  publish / build). The review's "success on every job (30)" counts those
-  4; nothing failed. gate ended 08:49:37Z; every publish job started
-  08:49:39-40Z.
-  Dependabot: no pull request open when the branch was cut.
-  /ci before decision 2: run 48024288833 on 20af27b (the merge result;
-  origin/main = 9f91380): every job success, 4 skipped as above; PR #91 27
-  pass, 4 skipping; the five alert queries empty; fault library unchanged.
+  main's push run 48051580007 on 8b4eb8f, read by id: success; 28 success,
+  4 skipped by design. Dependabot: no pull request open when the branch
+  was cut. /ci before decision 2: run 48055942296 on 7f5f26f: 23 success,
+  4 skipped; PR #92 29 pass, 4 skipping; the five alert queries empty; the
+  fault library's "committed results are this run's" in all four shards.
 
-DECISIONS (red evidence in ../audit-44/b6b/)
-  2. F44-019 (1796089). docs/FIELD_TRIAL.md, from the audit's draft and
-     F44-019's list: development and CI mode only; --no-import; culprit.yaml,
-     outputs and state under $TRIAL; the clone pinned; `git status
-     --porcelain --ignored` empty after every step; how a finding is
-     confirmed; the record as a template; records private and outside this
-     repository, the target's security contact first, nothing published
-     before the project is told, never a configuration value (the owner,
-     2026-11-23). scripts/check_field_trial.py runs its bash as written: §2
-     against a scratch repository of the fixture (a real clone and pin), §3
-     to §5 against cli/testdata/fixtures/third-party/flask-tutorial/, every
-     file and directory there compared before and after, ignored ones
-     included. New job field-trial (gate needs it); `just check-field-trial`.
-     Red: no runbook (exit 2); check's -o pointed into the target ("written
-     into the target: check.json"); --no-import replaced by --app, which
-     SURVIVED a write-only check (flask is not installed beside the
-     extractor, so the import fails before the tutorial writes instance/),
-     so the harness also holds --no-import directly, and it is red.
-     Local: the fixture held stale ignored .ruff_cache/ and
-     flaskr/__pycache__/ from earlier runs; removed before the first run
-     (both ignored; CI's checkout has neither).
-  3. F44-081, -030, -067, -078 (a63d47e; dd7fdc6). scripts/
-     check_documented_paths.py runs the GUIDE's tour and INSTALL's new
-     "8. Your first diagnosis", every bash block as written, in one bash
-     run from a file; an ERR trap records every failing command (`culprit`
-     may exit 1 or 3; anything else, and bash's own errors, fail); then
-     what the documents claim must hold (no divergences in step 1, the
-     diff's PAYMENTS_API_KEY breaks_request_path, /orders failing, step 4
-     at component:api, step 5 at schema:db/public.products.category, every
-     verification VERIFIED, no state inside the project). New job
-     documented-paths (gate needs it); `just check-documented-paths`.
-     Red on today's text: INSTALL never reaches a diagnosis; a state
-     directory inside the project; step 4's diagnose raced slow.py's start
-     (a refused connection, not a slow route); step 4's verify was prose
-     and step 5's `culprit verify <id>` a redirect ("id: No such file or
-     directory").
-     Fixed, documentation only: INSTALL step 8 is the journey (check, env
-     capture written outside the project, probe, diagnose, verify), and
-     telemetry is step 9, optional; no --state-dir ./state, and the GUIDE
-     says where the state goes and why; diagnose is tee'd to a file in the
-     temp directory and its id kept in $ID for verify; steps 3 and 4 wait
-     for their server and stop it by $!; step 4's verification is a block;
-     the tour is "a project like" the captures'. A first attempt with
-     `tee /dev/stderr` truncated a redirected log, so it is not used.
-     dd7fdc6: run 48035546816 (both new jobs green on Linux) was red on
-     `test`: the harness formatted a subject by hand; now built with
-     subjects.build, through `uv run --project api`. The scripts' suite was
-     not run before that push; it is now (879 passed, 6 skipped).
-  4. F44-031, -046, -068, -070 (93dab09). README's Status is today's. LIMITS
-     says the agent claims tasks from its control plane (or --tasks), and
-     how to run a probe from the control plane (POST /agents/{id}/tasks,
-     kind probe; the 503 stays). The GUIDE says what Culprit leaves on a
-     machine and how to remove each (state directory per OS, an agent's
-     key and log, infra/.env.prod with the admin password, every volume as
-     Docker names it, images, files) and what is safe to attach to a bug
-     report, naming the quickstart's `Log in as:` line; CONTRIBUTING
-     points there. scripts/tests/test_what_culprit_leaves.py holds the
-     GUIDE to every named volume of the dev, quickstart and production
-     stacks. Red: no section (3 failed); the first draft abbreviated 9
-     volume names (3 failed).
-  5. F44-079: STOPPED (Q57). Measured before anything was built:
-     `just readme-captures` twice on this branch. check.svg and diff.svg:
-     run 2 = run 1 = committed, byte for byte. probe.svg: different every
-     run, and from the committed file: the throwaway server binds port 0
-     (render_captures.py, capture_probe), and the port is printed five
-     times (committed 36245; runs 22331 and 44643). The captures are back
-     at their committed bytes. Nothing of decision 5 is committed.
-  6, 7, 8: not started.
+DECISIONS (red evidence in ../audit-44/b6b2/)
+  2. README captures, F44-079, Q57 and Q58 (0ba4b24, 4482ea2, f82fd65,
+     4d79186). render_captures.py --check renders the three captures and
+     compares them with the committed images byte for byte; new job
+     readme-captures, needed by the gate; `just check-readme-captures`.
+     Q57: the probe capture serves on 127.0.0.1:8765; a busy port fails
+     the render. run() accepts exit 3 only where a capture names it (none
+     does: check 1, env capture 0, diff 1, probe 0 and 1). Red: today's
+     port 0 (probe.svg's five port lines); the unit tests, 3 failed.
+     Q58 (ruled (a)): the commands run in an environment built from a
+     fixed list of eight names, each set on every machine (from the
+     machine where it has one, otherwise a fixed value; never
+     Path.home(), which reads the environment). Red: with today's
+     presence-based list named and nothing else changed, a machine with
+     only PATH got one name, one with all got eight (1 failed). diff.svg
+     re-rendered with it: byte-identical to the committed image. Proof, run 48283002680 on Linux: all three captures
+     "this run's, byte for byte"; readme-captures green there and since.
+     On the way: `just readme-captures` could not run on a clean machine
+     since 86fffa1 (2026-11-04): it imports culprit_model (pydantic) under
+     --no-project; now `uv run --project api`. --check diffed clipped
+     against unclipped lines; now lines as drawn. A comment about Windows'
+     SO_REUSEADDR was mutation-tested, survived, and was removed.
+  3. `just --list`, F44-080 (8660b6d). All 58 public recipes carry a
+     [doc("...")] summary; three comment blocks moved to their own
+     recipes. scripts/tests/test_justfile_summaries.py (CI has no `just`).
+     Red: 58 recipes without a summary; mutations red (a summary removed;
+     "directly.").
+  4. Q54, Q55, F44-133 (d4528cd, 0bdb091, 35c8c47, 1f4e00a).
+     Q54: deploy copies scripts/backup.sh and restore.sh to
+     ~/culprit/scripts/; held by scripts/tests/test_deploy_copies.py, red
+     on today's job. The job changed, never run. INSTALL, UPGRADING and
+     LIMITS give the VM's command.
+     Q55: GET /health answers {"status": "ok"} alone; GET /version
+     (require_auth) answers version and commit; --version unchanged. Red:
+     /health gave the commit unsigned, /version 404 (3 failed).
+     F44-133 (ruled 2026-12-09): the first e2e step signed in as admin and
+     the agent's test then met the login limit (429, run 48070977669
+     attempt 1). Now the signed-in read is in agent_e2e_test.go, with the
+     admin session it already holds (CULPRIT_E2E_COMMIT from `just
+     agent-e2e`); scripts/check_api_version.py signs in nowhere (/health
+     status alone; /version 401 unsigned). Red: test_the_step_signs_in_
+     nowhere on the committed script, which POSTed /auth/login. The limit
+     is unchanged. New step "The job's sign-ins, against the limit"
+     (scripts/count_sign_ins.py, always): every POST /auth/login from the
+     api's access log, with the most in any 60 s; fails on a 429 or on
+     more than ten; its tests red on a mutation to the limit. Counted in
+     CI: run 48283002680, e2e (none) 14 sign-ins, at most 10 in 60 s;
+     e2e (stub) 21, at most 9. Run 48287224178: (none) 14, at most 9;
+     (stub) 21, at most 9. None refused. See Q60.
+     On the way: backup-restore refused a second backup.sh block in
+     UPGRADING (now inline); the README and GUIDE quote CI's self-check
+     figures (1,946 facts, 803 subjects, 704 unverifiable).
+  5. F44-130 (994bbb0). The rule already counted bytes; nothing held it.
+     test_the_rule_counts_utf8_bytes_not_characters: "é" * 16 (32 bytes)
+     accepted, 31 bytes in 16 characters refused saying "31 bytes". Red by
+     the failing case named: the rule counting characters fails it, and
+     the other four tests pass. Restored: 5 passed.
+  6. F44-131 (43ac92b). An absolute extract.components{}.root (a leading /
+     or \, or a drive letter, on any machine) is refused when the manifest
+     is read, in both readers, with "... is absolute; a root is relative to
+     the directory culprit.yaml is in". Test first, in the shared fixture:
+     four structural cases in shared/tests/manifest_corpus.json (three
+     refused, a relative control); red in both readers (3 differ each).
+     Message tests in both languages, red on the committed readers. LIMITS
+     says a command expands no variable and a root is taken as written;
+     MANIFEST and UPGRADING follow.
 
-FOUND ON THE WAY
-  - An extractor's command expands no variable itself, and a component's
-    root is always joined to culprit.yaml's directory, even when absolute
-    (manifest.go:470: filepath.Join). The runbook writes both in full.
-    Neither is in LIMITS yet; for the review (RISK: a user's absolute
-    root silently points elsewhere).
-  - The GUIDE's tour had two races and a redirect trap a reader would hit
-    (above); all three were invisible until the tour was run.
+F44-132, MEASURED ONLY (../audit-44/b6b2/f132/: count.py, runs.json, counts.txt)
+  Every CI/CD run created since 2026-11-26: 48 runs, 196 fault-library
+  jobs, every attempt; 187 logs read, 9 unavailable (runs 48060562621 x4,
+  47875067592 x4, 47871416079 x1). One failed fault-library job: run
+  48070977669 attempt 1, job 147493619965, fault-library (4),
+  n-plus-one-shared.
+  Verify verdicts: verified 468, not_resolved 187, inconclusive 142,
+  changed_underneath 47, regressed 47. Of the 142, 141 are the three cases
+  that expect it on every run (auth-audience-ungranted,
+  latency-unbudgeted, verify/no-change-named: 47 each); the other is that
+  one n-plus-one-shared.
+  Latency readings: measured 187 fail and 187 pass, as the cases expect;
+  at verify 1,027 pass, 278 fail (the wrong-fix cases, as expected) and 1
+  inconclusive: the same job's GET /products/details, slowest 25.9 ms of
+  50 against a p95 budget of 25 ms (with 50 samples a pass needs the
+  slowest within the budget). The 93 passing readings of that route in
+  that case: slowest at most 15.8 ms, median 5.7 ms. Raised as Q59.
+  Nothing changed in the judge, the demo, the budgets or results.json.
+  The fault library did not go red again in this run.
 
 RISKS
-  - documented-paths takes about five minutes and starts a Postgres in
-    Docker; its cleanup removes the container and the tour's directory,
-    and stops the servers by name (pkill), which Git Bash on Windows lacks.
-  - check_field_trial holds --no-import by reading the trial's
-    culprit.yaml; an extractor of another language that runs the
-    project's code is not held.
-  - The GUIDE's removal table is held to the volumes only; a new file or
-    image a stack writes is not.
+  - Q60: the e2e job's sign-ins sit at the limit with no margin.
+  - A VM deployed before this batch has no backup scripts until its next
+    deploy.
+  - GET /version accepts any role; only the unit test shows a member.
 
-LOCAL GATES before each push, one at a time, foreground: just lint 0; just
-  typecheck 0 and frontend tsc -b 0; self-check (just self-check) "No
-  divergences. 1939 fact(s) compared across 800 subject(s)"; scripts tests
-  879 passed, 6 skipped (from the second push); both harnesses green on
-  Windows (documented-paths with python3 shimmed to python in a scratch
-  PATH). The fault library was not run locally.
+LOCAL GATES before each push, one at a time, foreground: just lint 0 (one
+  commit was made on a red lint, 994bbb0's first form, and amended before
+  any push); just typecheck 0 (one failure, fixed and amended before the
+  push) and frontend tsc -b 0; self-check "No divergences", 1942 facts
+  across 801 subjects here (CI: 1,946 and 803); scripts tests 904 passed,
+  6 skipped. The fault library was not run locally; backup-restore,
+  documented-paths and the e2e jobs ran in CI only.
 
 CI (/ci)
-  commit   dd7fdc651d87bda74e98ce5658b1579fa5273fa9 (decisions 2 to 4)
-  run      48042372739  https://github.com/Josh-Heath123/Culprit/actions/runs/48042372739
-  conclusion success: 23 jobs success (lint, typecheck, cli, test,
-  migration-round-trip, backup-restore, field-trial, documented-paths,
-  self-check, kind-capture, e2e (none), e2e (stub), fault-library 1-4,
-  build x5, narration-parity, gate); screens, publish, build / publish and
-  deploy skipped, as on every pull request. The fault library's "The
-  committed results are this run's": success in all four shards.
-  PR #91 checks: 29 pass, 4 skipping (screens, publish, build / publish,
-  deploy).
-  Alerts: none (code scanning by pr=91, refs/pull/91/merge and /head, and
-  on the repository; secret scanning: none).
-  Tested: the merge result. origin/main is 9f91380, already in the branch.
-  Red on the way: 48035546816 on a63d47e (`test`: a hand-formatted
-  subject in the new harness; fixed in dd7fdc6).
-  The report's own commit is run by /ci too. The PR stays a draft: the
-  run stopped on Q57.
+  commit   43ac92b (every decision)
+  run      48287224178  https://github.com/Josh-Heath123/Culprit/actions/runs/48287224178
+  conclusion success: 24 jobs success, 4 skipped (screens, publish,
+  build / publish, deploy, as on every pull request). readme-captures
+  green: all three captures this run's, byte for byte, on Linux. Both e2e
+  jobs, backup-restore, field-trial, documented-paths and self-check
+  green. The fault library's "committed results are this run's": success
+  in all four shards.
+  Tested: the merge result. origin/main is 8b4eb8f, already in the branch.
+  Red on the way: 48058888423 (pydantic under --no-project) and
+  48065817801 (two backup blocks; the self-check figures), each fixed in
+  its own commit; 48060562621 and 48068502519, readme-captures on diff.svg
+  (Q58, fixed by 4d79186); 48070977669 attempt 1, fault-library (4) (job
+  147493619965, F44-132) and e2e (none) (the 429, F44-133), rerun once,
+  before the ruling asked for a record first; both passed.
+  The report's own commit is checked by /ci (checks, alerts) before the
+  PR is marked ready.
 ```
 
 ## §6. Escalate to the architecture session when

@@ -245,7 +245,11 @@
   "a list budget whose at is at its length": "version: 1\ncomponents:\n  - name: shop\n    kind: service\nbudgets:\n  - subject: \"http:shop/GET /items\"\n    predicate: response_items_max\n    value: 50\n    at: /aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\n    why: the listing page shows one page of them\n",
   "a list budget whose at holds a tab": "version: 1\ncomponents:\n  - name: shop\n    kind: service\nbudgets:\n  - subject: \"http:shop/GET /items\"\n    predicate: response_items_max\n    value: 50\n    at: \"/a\tb\"\n    why: the listing page shows one page of them\n",
   "at on a latency budget": "version: 1\ncomponents:\n  - name: shop\n    kind: service\nbudgets:\n  - subject: \"http:shop/GET /items\"\n    predicate: latency_p95_ms\n    value: 300\n    at: /items\n    why: the listing page shows one page of them\n",
-  "a list budget beside a latency budget on one route": "version: 1\ncomponents:\n  - name: shop\n    kind: service\nbudgets:\n  - subject: \"http:shop/GET /items\"\n    predicate: latency_p95_ms\n    value: 300\n    why: the listing page waits on it\n  - subject: \"http:shop/GET /items\"\n    predicate: response_items_max\n    value: 50\n    why: the listing page shows one page of them\n"
+  "a list budget beside a latency budget on one route": "version: 1\ncomponents:\n  - name: shop\n    kind: service\nbudgets:\n  - subject: \"http:shop/GET /items\"\n    predicate: latency_p95_ms\n    value: 300\n    why: the listing page waits on it\n  - subject: \"http:shop/GET /items\"\n    predicate: response_items_max\n    value: 50\n    why: the listing page shows one page of them\n",
+  "an absolute component root": "version: 1\ncomponents:\n  - name: shop\n    kind: service\nextract:\n  extractors:\n    - name: python\n      command: [culprit-extract-python]\n  components:\n    shop: {root: /srv/shop, extractors: [python]}\n",
+  "an absolute component root, a Windows drive": "version: 1\ncomponents:\n  - name: shop\n    kind: service\nextract:\n  extractors:\n    - name: python\n      command: [culprit-extract-python]\n  components:\n    shop: {root: 'C:/srv/shop', extractors: [python]}\n",
+  "an absolute component root, a leading backslash": "version: 1\ncomponents:\n  - name: shop\n    kind: service\nextract:\n  extractors:\n    - name: python\n      command: [culprit-extract-python]\n  components:\n    shop: {root: '\\srv\\shop', extractors: [python]}\n",
+  "a relative component root": "version: 1\ncomponents:\n  - name: shop\n    kind: service\nextract:\n  extractors:\n    - name: python\n      command: [culprit-extract-python]\n  components:\n    shop: {root: srv/shop, extractors: [python]}\n"
  },
  "seeds": {
   "budgets_null": "version: 1\ncomponents:\n  - name: shop\nbudgets: ~\n",
@@ -6444,6 +6448,10 @@
   "pair database.name agrees with its sql edge = {}": "refused",
   "pair database.name agrees with its sql edge = {a: 1}": "refused",
   "pair database.name agrees with its sql edge = <<": "refused",
-  "pair database.name agrees with its sql edge = '<<'": "refused"
+  "pair database.name agrees with its sql edge = '<<'": "refused",
+  "structural an absolute component root": "refused",
+  "structural an absolute component root, a Windows drive": "refused",
+  "structural an absolute component root, a leading backslash": "refused",
+  "structural a relative component root": "5095abb97919392f"
  }
 }

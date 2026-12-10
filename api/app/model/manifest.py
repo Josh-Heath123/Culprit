@@ -299,6 +299,17 @@ class ExtractorSpec(BaseModel):
     want: tuple[str, ...] = ()
 
 
+def _is_absolute_root(root: str) -> bool:
+    """F44-131: an extract root is relative to culprit.yaml's directory
+    (docs/MANIFEST.md). The binary joined an absolute one to that directory,
+    so `/srv/app` silently meant `<dir>/srv/app`; both readers refuse one
+    instead. Absolute on any machine, whatever this one runs: a leading `/`
+    or `\\`, or a drive letter. The binary's twin is isAbsoluteRoot."""
+    return root.startswith(("/", "\\")) or (
+        len(root) >= 2 and root[1] == ":" and root[0].isascii() and root[0].isalpha()
+    )
+
+
 class ComponentExtractSpec(BaseModel):
     """One component's extraction settings."""
 
@@ -888,6 +899,11 @@ class Manifest(BaseModel):
                 raise ValueError(
                     f"extract.components.{name}: calls_to names {spec.calls_to}, which is "
                     "not a component in this file"
+                )
+            if _is_absolute_root(spec.root):
+                raise ValueError(
+                    f"extract.components.{name}.root: {spec.root!r} is absolute; a root is "
+                    "relative to the directory culprit.yaml is in"
                 )
         return self
 

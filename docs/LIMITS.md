@@ -806,6 +806,22 @@ one is derived from your `culprit.yaml`, not chosen by each reader:
   stored then keep that name, and new ones are on the derived database. The
   two do not join.
 
+## An extractor's command and root are taken as written
+
+`extract.extractors[].command` runs as a list of arguments with no shell,
+so no variable in it is expanded: `$CULPRIT_HOME/extractors/python` is
+passed as those characters, and the extractor fails to start. Write the
+path out, as `docs/FIELD_TRIAL.md` does by expanding it in the shell that
+writes the file.
+
+`extract.components{}.root` is relative to the directory `culprit.yaml` is
+in. Until Phase 44 batch 6b (F44-131) an absolute root was joined to that
+directory, so `/srv/app` silently meant `<that directory>/srv/app`; it is
+now refused when the file is read, saying so, by the binary and the API
+alike. A component whose source lies outside the manifest's directory is
+reached with a relative path (`../app`), or by putting `culprit.yaml`
+higher up.
+
 ## `--export` cannot reproduce your `extract:` section
 
 The control plane does not store it. Extraction runs in the `culprit`
@@ -2025,10 +2041,12 @@ and post-restore calls. Three things follow:
   `backup-restore` job, every pull request). Restoring into another
   Postgres or TimescaleDB version is UNTESTED.
 
-The deploy job copies only `infra/docker-compose.prod.yml` and
-`infra/deploy.sh` to the VM, so `scripts/backup.sh` and
-`scripts/restore.sh` are not there until you copy them (INSTALL,
-"Upgrading"). Before batch 6a both scripts were also stored without their
+Since batch 6b (Q54) the deploy job copies `scripts/backup.sh` and
+`scripts/restore.sh` to `~/culprit/scripts/` on the VM. There they find
+neither `infra/` file by default, so they are run with `--compose-file
+docker-compose.prod.yml --env-file .env.prod` (UPGRADING, "Back up
+first"). A VM last deployed before batch 6b has neither script until the
+next deploy. Before batch 6a both scripts were also stored without their
 executable bit, so `scripts/backup.sh` as documented failed with
 "Permission denied" on Linux.
 
@@ -2044,13 +2062,14 @@ checkout, such as the CLI's Docker image (built without `.git`), or with
 `0.1.0` until `VERSION` moves: the commit is what tells two builds apart.
 
 The control plane answers `GET /health` (`/api/health` behind the
-dashboard's Caddy) with `{"status": "ok", "version": ..., "commit": ...}`,
-without a credential and without touching the database, so it says only
-that the process answers, not that the database does. The commit comes
-from a build argument: CI's image build and `just quickstart` pass it, and
-an image built any other way says `unknown`. Anyone who can reach the
-dashboard can read both, which tells them which release, and so which
-known defects, the install runs.
+dashboard's Caddy) with `{"status": "ok"}` alone, without a credential and
+without touching the database, so it says only that the process answers,
+not that the database does. The version and commit are at `GET /version`
+(`/api/version`), for any signed-in user (Q55): a public commit would tell
+anyone which release, and so which known defects, the install runs. A
+signed-in user of any role can still read it. The commit comes from a
+build argument: CI's image build and `just quickstart` pass it, and an
+image built any other way says `unknown`.
 
 ## Four defaults made safer (Phase 44 batch 6a, decision 8)
 
@@ -2137,16 +2156,20 @@ a correct token. The token's signing secret is generated per run and kept
 only in the recipe's environment, so a bare `docker compose up` of the demo
 services runs with the audience check off.
 
-## The README's captures are regenerated, and vary a little by machine
+## The README's captures are regenerated, the same on every machine, and need port 8765
 
 `just readme-captures` reruns the three commands behind the README's
 images. It needs Go, uv and Node, and `npm ci` once in `extractors/node`;
 without that last step the Node extractor exits 1 and `culprit check` on
-the demo reports 4 divergences and 19 gaps instead of 5 and 17. A
-regenerated image differs in small ways that are real rather than drift:
-the port the throwaway probe server got, and the number of environment
-variables `env capture` counted, which is the size of the environment the
-script runs in (11 on the machine that made the committed ones).
+the demo reports 4 divergences and 19 gaps instead of 5 and 17. Nothing an
+image shows comes from the machine that rendered it. `env capture` runs in
+an environment the script builds from a fixed list of eight names, each set
+on every machine (from the machine where it has one, otherwise a fixed
+value), so the diff capture counts the same keys everywhere (Q58). The probe
+capture's server listens on 127.0.0.1:8765, the tour's port, so the port in
+the image never changes; if 8765 is busy the render fails and says so (Q57). CI renders all three and compares them with the
+committed images byte for byte (`just check-readme-captures`), so a change
+that alters what a capture shows has to commit the new image.
 
 ## The isolation walk trusts a request probe to exercise what it calls
 

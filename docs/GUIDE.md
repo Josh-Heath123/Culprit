@@ -406,14 +406,15 @@ Nothing outside these, and nothing inside a project you point it at
 | `just quickstart`'s images | `culprit-quickstart-*` and `culprit-faults-demo:local`, built here; `timescale/timescaledb-ha`, `redis`, `python`, `curlimages/curl`, pulled | code only | `docker image rm` each, or `docker image prune` |
 | `just quickstart`'s files | `cli/bin/culprit-quickstart`, `cli/bin/quickstart-investigation.json` | a Linux binary; the investigation it posted | delete them |
 | `just up`'s data | Docker volumes `signalstack_postgres-data`, `signalstack_redis-data`, `signalstack_tempo-data`, `signalstack_grafana-data` | the development database, traces and dashboards | `docker compose --env-file infra/.env -f infra/docker-compose.yml down -v` |
-| A real install | on the VM: `~/culprit` (with `.env.prod`), the volumes `culprit_postgres-data`, `culprit_redis-data`, `culprit_caddy-data`, `culprit_caddy-config` | the control plane's data and secrets | back up first (`docs/UPGRADING.md`), then `docker compose -f docker-compose.prod.yml --env-file .env.prod down -v` and delete `~/culprit` |
+| A real install | on the VM: `~/culprit` (with `.env.prod`, `scripts/` and `backups/`), the volumes `culprit_postgres-data`, `culprit_redis-data`, `culprit_caddy-data`, `culprit_caddy-config` | the control plane's data and secrets | back up first (`docs/UPGRADING.md`) and move the backup off `~/culprit`, then `docker compose -f docker-compose.prod.yml --env-file .env.prod down -v` and delete `~/culprit` |
 
 Container logs are Docker's, kept beside each container and removed with it
 (`docs/LIMITS.md`, "What the control plane logs").
 
 ### What is safe to attach to a bug report
 
-- **Safe:** `culprit --version`; a capture file, which holds names and
+- **Safe:** `culprit --version`, and the control plane's `GET /api/version`
+  (signed in); a capture file, which holds names and
   shapes, and literal values only for keys you allowlisted
   (`config.read.values`); the exit code and the command you ran.
 - **Read it first:** the output of `check`, `intent`, `diff`, `probe`,
@@ -1029,8 +1030,8 @@ notice says so.
 | `just test` | everything below that needs no cluster: the api, worker and MCP server suites (with the repository's own scripts and the shared model's conformance tests), `go test` across the CLI, and both extractors. Needs Docker for Postgres |
 | `just cli-test` | every Go package: extraction, the comparator, severity, every report format, capture, all 18 probes, and the eval suites in `cli/testdata/faults` and `cli/testdata/envdiff`, which assert the exact divergence set with zero false positives |
 | `just extractors-test` | the Python and Node extractors |
-| `just self-check` | `culprit check` on this repository, failing on `degrades`: **no divergences, 1,941 facts across 801 subjects**, 9 gaps listed, and the dashboard's first load within its 200,000-byte gzip budget (run `just frontend-build` first, or the budget is "Not checked") |
-| `just self-check-coverage` | the 702 subjects only one source describes — places where a mistake would go uncaught |
+| `just self-check` | `culprit check` on this repository, failing on `degrades`: **no divergences, 1,946 facts across 803 subjects**, 9 gaps listed, and the dashboard's first load within its 200,000-byte gzip budget (run `just frontend-build` first, or the budget is "Not checked") |
+| `just self-check-coverage` | the 704 subjects only one source describes — places where a mistake would go uncaught |
 | `just cli-test-docker`, `just cli-test-kind` | environment capture against real Compose projects and a kind cluster |
 | `just check-migration-round-trip` | every migration upgrades, downgrades and upgrades again against a real database with rows in it |
 | `just lint`, `just typecheck`, `just lint-imports` | ruff and `gofmt`/`go vet`, pyright, and the import contracts that keep the deterministic packages away from any LLM client |

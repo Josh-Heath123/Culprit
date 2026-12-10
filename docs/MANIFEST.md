@@ -138,9 +138,9 @@ extract:
 | Field | Type | Meaning |
 |---|---|---|
 | `extract.extractors[].name` | str | Required, unique. How `extract.components{}.extractors[]` refers to this extractor. |
-| `extract.extractors[].command[]` | str | Required, not empty. The command as a list of arguments, run exactly as written with no shell. |
+| `extract.extractors[].command[]` | str | Required, not empty. The command as a list of arguments, run exactly as written with no shell: no variable in it is expanded (`$HOME` is passed as those five characters). |
 | `extract.extractors[].want[]` | str | Optional. Narrows what this extractor is asked for, from `http_routes`, `db_schema`, `config_keys`, `client_calls`, `test_assertions` and `dependencies`. Empty asks for all six. A name outside the six is not refused, and asks for nothing. |
-| `extract.components{}.root` | str | Optional. The component's source directory, relative to `culprit.yaml`; extractors run with it as their root. Left out, it is the directory `culprit.yaml` is in. The key above it must be a component declared in this file. |
+| `extract.components{}.root` | str | Optional. The component's source directory, relative to `culprit.yaml`; extractors run with it as their root. Left out, it is the directory `culprit.yaml` is in. An absolute root (a leading `/` or `\`, or a drive letter) is refused when the file is read, by both the binary and the API. The key above it must be a component declared in this file. |
 | `extract.components{}.extractors[]` | str | Optional. Which extractors, by name, run for this component; each must be declared under `extract.extractors`. Empty means every declared extractor. |
 | `extract.components{}.artefacts[]` | str | Optional. Files, relative to `culprit.yaml`, that the built-in readers would not find on their own, such as an OpenAPI document in an unusual place. |
 | `extract.components{}.calls_to` | str | Optional. The component whose routes this component's HTTP client calls hit; must be declared in this file. An extractor cannot tell whose route `fetch('/api/v2/users')` is, so without this, those calls stay under the caller and are compared against nothing. |
