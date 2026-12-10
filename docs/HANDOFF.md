@@ -64,11 +64,11 @@ wrong architectural turn gets caught before it is built on.
 | | |
 |---|---|
 | Plan of record | `docs/FIELD_READINESS_PLAN.md` (Phase 44), from 2026-11-21: the audit and optimisation of the whole application before the first field trial. `docs/DELIVERY_PLAN.md` (40–43), `docs/PERFORMANCE_PLAN.md` (36–39) and `docs/DIAGNOSTIC_PLAN.md` (26–35) are complete; D1–D8, the standing invariants and P1–P8 still bind. |
-| Current phase | **44, batch 6b, continued** — `awaiting sign-off`. Q58 ruled 2026-12-09 with F44-132 and F44-133; every decision done (2 to 6), each red first; F44-132 measured and raised as Q59; Q60 raised; neither blocks. CI green on the merge result (§5). PR #92. |
-| Previous phase | **44, batch 6b's first part — merged as `8b4eb8f` (PR #91); decisions 2 to 4 signed off 2026-12-08.** The run stopped at decision 5 on Q57, as briefed; the pull request was merged with decisions 2 to 4 complete. Runs 48024288833 and 48044762004 green; Q57 ruled; F44-131 added. Recorded in `FIELD_READINESS_PLAN.md` §6, "Review of batch 6b, first part". |
+| Current phase | **44, batch 7 — legacy retirement** — `awaiting decision` (Q61). Step 0 done and `/ci` green on the review; stopped at decision 2 (Q59) before any change, because the ruled sample count (77) is over the judge's cap of 50, which the probe holds by rule. Decisions 2 to 10 not started; nothing deleted (§5). PR #93, a draft. |
+| Previous phase | **44, batch 6b, continued — merged as `ff04a97` (PR #92) and signed off 2026-12-10.** Run 48289728759 (the merge result) green; the two red jobs of 48070977669's first attempt recorded as F44-132 and F44-133; Q59 and Q60 ruled. Recorded in `FIELD_READINESS_PLAN.md` §6, "Review of batch 6b, continued". |
 | Deploy | **Paused, 2026-11-05 — Joshua's decision.** `culprit-vm` is taken offline: it had served an unpatched, pre-Phase-14 API publicly since August. From Phase 32.2, `deploy` runs only when started by hand. Phase 33 builds against a local control plane; "deploy must be green by Phase 33" (2026-09-12) is superseded (`DIAGNOSTIC_PLAN.md`, Phase 33, "Added 2026-11-05"). |
-| Branch | `phase-44-b6b-2`, to be cut from `origin/main` = `8b4eb8f`. Its first commit is the review, signed: `git apply ../phase-44-b6b-2-review.patch`, then `git commit -F ../phase-44-b6b-2-review.txt` (`docs/FIELD_READINESS_PLAN.md`, `docs/HANDOFF.md`, `CLAUDE.md`). Scratch work goes to `../audit-44/`, never into the repository. Open a draft pull request and mark it ready when the run report is committed; if the run stops on a question, it stays a draft. Run `just lint`, the full typecheck and the self-check before every push, and the local gates one at a time, in the foreground. Do not stage `shared/uv.lock`. Do not run the fault library locally. |
-| Blocking questions | None. Q59 and Q60 (§3) are open and block nothing. |
+| Branch | `phase-44-b7`, to be cut from `origin/main` = `ff04a97`. Its first commit is the review, signed: `git apply ../phase-44-b7-review.patch`, then `git commit -F ../phase-44-b7-review.txt` (`docs/FIELD_READINESS_PLAN.md`, `docs/HANDOFF.md`, `CLAUDE.md`). Scratch work goes to `../audit-44/`, never into the repository. Open a draft pull request and mark it ready when the run report is committed; if the run stops on a question, it stays a draft. Run `just lint`, the full typecheck and the self-check before every push, and the local gates one at a time, in the foreground. Do not stage `shared/uv.lock`. Do not run the fault library locally. |
+| Blocking questions | **Q61** (§3): Q59's sample count is over the latency judge's cap. |
 
 ---
 
@@ -79,8 +79,7 @@ is never reused.
 
 | # | Question | Raised | Blocks |
 |---|---|---|---|
-| Q59 | **The fault library's n-plus-one-shared went inconclusive once (F44-132, measured as ruled).** Every CI/CD run created since 2026-11-26: 48 runs, 196 fault-library jobs, 187 logs read (9 unavailable: runs 48060562621 shards 1-4, 47875067592 shards 1-4, 47871416079 shard 3). Verify verdicts: verified 468, not_resolved 187, inconclusive 142, changed_underneath 47, regressed 47. 141 of the 142 are the three cases that expect it every run (auth-audience-ungranted, latency-unbudgeted, verify/no-change-named, 47 each); the other is n-plus-one-shared in run 48070977669 attempt 1, job 147493619965, the only failed fault-library job in the window. Latency readings: 187 fail and 187 pass when measured, as the cases expect; at verify 1,027 pass, 278 fail (the wrong-fix cases), 1 inconclusive: that job's GET /products/details, slowest 25.9 ms of 50 against a p95 budget of 25 ms (with 50 samples a pass needs the slowest within budget). That route's 93 passing verify readings: slowest at most 15.8 ms, median 5.7 ms. So: 1 in 94 for this reading, from a single slow sample. Options: (a) more samples for this case's verify, so one slow sample cannot hold the bound; (b) a wider budget or a lighter case (changes the demo); (c) record inconclusive as an outcome this case may give. Nothing was changed. Evidence: ../audit-44/b6b2/f132/. | 2026-12-09, batch 6b continued (as ruled) | Nothing. |
-| Q60 | **The e2e job's sign-ins are within the login limit with no margin (F44-133).** The new step counts them: run 48283002680, e2e (none) 14, at most 10 in 60 s, the limit being 10; run 48287224178, 14, at most 9; e2e (stub) 21, at most 9 in both; none refused. The burst is the browser journeys' own sign-ins (agents, investigations, narration and tour specs within seconds), which predate this batch; the agent's test signs in once inside the same minute. An eleventh fails the step, so a regression is caught, but the job can go red on timing alone. Options: (a) the journeys sign in once and reuse the session (Playwright storage state); (b) leave it, the step names the cause when it happens. Recommended: (a). The limit is unchanged. | 2026-12-09, batch 6b continued | Nothing. |
+| Q61 | **Q59's count is over the judge's cap** (batch 7, decision 2). Q59 rules that n-plus-one-shared's verify readings take the smallest count n with the judge's `UpperRank(n, 95)` below n, with the judge unchanged. Computed from `UpperRank` itself: n = 77 (`UpperRank` is n for every n from 45 to 52; 76 at 77). But the judge refuses a reading of more than `LatencyMaxRequests` = 50 (`cli/internal/model/latency.go:36-38, 214-224`; Python's twin `shared/culprit_model/latency.py:79, 288`), and the probe's count is fixed by §0.4's rule that a latency probe must not become load: "50 for a p95 budget ... never more than LatencyMaxRequests, enforced here, not configured" (`cli/internal/probe/latency_probes.go:20-28, 178`; PROBES.md:151, LIMITS.md:3362). So 77 needs the judge's cap raised in both languages and the conformance fixture, and a count the probe takes from configuration. Options: (a) raise the cap to 77 for every p95 reading, which changes every p95 case's results and the load a probe sends (54% more requests); (b) let a budget name its own count, up to a new cap of 77, used by this case alone, which changes the "not configured" rule; (c) keep 50 and record inconclusive as an outcome this case may give (Q59's option c, which the ruling rejected); (d) other. The architecture session's call: each of (a) and (b) changes the judge or the probe's rule, which the ruling keeps as they are. | 2026-12-10, batch 7, decision 2 | Decisions 2 to 10. |
 
 ---
 
@@ -141,7 +140,8 @@ Status values: `not started` · `in progress` · `gates red` · `awaiting decisi
 | 44, batch 5 | The interface | **complete** (PR #89, `6648538`) | **Signed off 2026-12-07** (architecture session), subject to batch 6a's step 0: runs 47875088877 (the merge result) and 47878494110 (the report) green on every job; every commit Verified; four mutations of its own red and one survivor (F44-129); `main`'s push run 47899982749 did not start (GitHub's, attributed). Q51 to Q53 ruled. Recorded in `FIELD_READINESS_PLAN.md` §6. |
 | 44, batch 6a | A safe first run | **complete** (PR #90, `9f91380`) | **Signed off 2026-12-08** (architecture session): step 0's run 47916850353 on `main` and runs 48017119422 (the merge result) and 48019340754 (the report) green on every job; every commit Verified; eight mutations of its own red, one survivor (F44-130); `main`'s push run 48021448989 green on every job, `publish` after `gate`. Q54 to Q56 ruled. Recorded in `FIELD_READINESS_PLAN.md` §6. |
 | 44, batch 6b | Documentation and the runbook | **first part complete** (PR #91, `8b4eb8f`) | **Decisions 2 to 4 signed off 2026-12-08** (architecture session): stopped at decision 5 on Q57 as briefed, then merged; runs 48024288833 and 48044762004 green on every job; every commit Verified; Q57 ruled; F44-131 added. Decisions 5 to 8 move to "Batch 6b, continued". |
-| 44, batch 6b, continued | Documentation and the runbook, continued | **awaiting sign-off** (PR #92) | Runs 2026-12-08 and -09: step 0; decisions 2 to 6, each new test or gate red first; Q58 ruled and done (diff.svg the same on Linux); F44-133 fixed with the sign-ins counted; F44-132 measured, Q59; Q60 raised; run 48287224178 green on every job (§5). |
+| 44, batch 6b, continued | Documentation and the runbook, continued | **complete** (PR #92, `ff04a97`) | **Signed off 2026-12-10** (architecture session): run 48289728759 (the merge result) green; every commit Verified; three mutations of its own red; F44-132 and F44-133 recorded; Q58 ruled mid-run, Q59 and Q60 at review. Recorded in `FIELD_READINESS_PLAN.md` §6. |
+| 44, batch 7 | Legacy retirement | **awaiting decision** (Q61; PR #93, a draft) | Run 2026-12-10: step 0 (main's run 48513686732 read by id, green; no Dependabot pull request open; `/ci` 48517697297 green on the review); stopped at decision 2 on Q61 before any change; 2 to 10 not started (§5). |
 
 **Standing task, not a phase — new advisories should be found on `main`, not
 mid-phase.** *(Folded into Phase 32.2, 2026-11-05.)* Three times now — OpenSSL in September, then PyJWT, certifi and
@@ -173,154 +173,73 @@ Claude Code overwrites this section at the end of every `/next`. Earlier
 reports are in `git log -p docs/HANDOFF.md`.
 
 ```
-Phase:        44, batch 6b continued (FIELD_READINESS_PLAN.md §6, "Batch 6b,
-              continued"), with the rulings of 2026-12-09 (../q58-ruling.md:
-              Q58, F44-132, F44-133)
-Branch:       phase-44-b6b-2, cut from origin/main = 8b4eb8f (still main on
-              2026-12-09). 7f5f26f the review (../phase-44-b6b-2-review.patch,
-              .txt; git apply --check clean; signed), then one commit per
-              decision, fixes from CI each in a commit of its own. PR #92.
-Run:          2026-12-08 and -09, by the owner's instructions (the brief, then
-              the Q58 ruling).
-Status:       EVERY DECISION DONE, each new test or gate red first: step 0,
-              2 (with Q57 and Q58), 3, 4 (Q54, Q55, and F44-133 as ruled), 5
-              (F44-130), 6 (F44-131); F44-132 measured and raised as Q59.
-              CI green on the merge result (run 48287224178 on 43ac92b; the
-              report's own run is given with the PR). Two questions raised,
-              neither blocking: Q59 (F44-132, as ruled) and Q60 (the e2e
-              job's sign-ins are within the limit with no margin: 10 of 10
-              in one minute in one run, 9 in the next, from the browser
-              journeys, which predate this batch). The dashboard unchanged; results.json unchanged (CI; never run
-              locally). Deploy changed, never run; nothing published,
-              released or deployed; the ruleset untouched; shared/uv.lock
-              never staged. Every commit signed (G).
+Phase:        44, batch 7, legacy retirement (FIELD_READINESS_PLAN.md §6,
+              "Batch 7 — legacy retirement")
+Branch:       phase-44-b7, cut from origin/main = ff04a97. d6e7596 the review
+              (../phase-44-b7-review.patch, .txt; git apply --check clean;
+              signed). PR #93, a draft.
+Run:          2026-12-10, by the owner's instruction (the brief).
+Status:       STOPPED ON Q61, at decision 2 (Q59), before any change. Q59 as
+              ruled needs a reading of 77 requests; the judge refuses more
+              than 50, and the probe's count is fixed by rule, "enforced
+              here, not configured". Doing it changes the judge, which the
+              ruling keeps as it is. Step 0 done. Decisions 2 to 10 NOT
+              STARTED: nothing deleted, the inventory not begun. No code
+              changed; results.json unchanged; nothing published, released
+              or deployed; the ruleset untouched; shared/uv.lock never
+              staged. Every commit signed (G).
 
 STEP 0
-  main's push run 48051580007 on 8b4eb8f, read by id: success; 28 success,
-  4 skipped by design. Dependabot: no pull request open when the branch
-  was cut. /ci before decision 2: run 48055942296 on 7f5f26f: 23 success,
-  4 skipped; PR #92 29 pass, 4 skipping; the five alert queries empty; the
-  fault library's "committed results are this run's" in all four shards.
+  main's push run 48513686732 on ff04a97, read by id: success; 29
+  success, 4 skipped by design (screens, build / publish, publish /
+  build, deploy). Read while in progress first; waited, then read again.
+  Dependabot: no pull request open when the branch was cut (gh pr list:
+  none open).
+  /ci before decision 2: run 48517697297 on d6e7596 (the merge result;
+  origin/main = ff04a97): 24 success, 4 skipped as on every pull request;
+  PR #93 30 pass, 4 skipping; the five alert queries empty (code scanning
+  by pr=93, refs/pull/93/merge and /head, and on the repository; secret
+  scanning); the fault library's "committed results are this run's"
+  success in all four shards.
 
-DECISIONS (red evidence in ../audit-44/b6b2/)
-  2. README captures, F44-079, Q57 and Q58 (0ba4b24, 4482ea2, f82fd65,
-     4d79186). render_captures.py --check renders the three captures and
-     compares them with the committed images byte for byte; new job
-     readme-captures, needed by the gate; `just check-readme-captures`.
-     Q57: the probe capture serves on 127.0.0.1:8765; a busy port fails
-     the render. run() accepts exit 3 only where a capture names it (none
-     does: check 1, env capture 0, diff 1, probe 0 and 1). Red: today's
-     port 0 (probe.svg's five port lines); the unit tests, 3 failed.
-     Q58 (ruled (a)): the commands run in an environment built from a
-     fixed list of eight names, each set on every machine (from the
-     machine where it has one, otherwise a fixed value; never
-     Path.home(), which reads the environment). Red: with today's
-     presence-based list named and nothing else changed, a machine with
-     only PATH got one name, one with all got eight (1 failed). diff.svg
-     re-rendered with it: byte-identical to the committed image. Proof, run 48283002680 on Linux: all three captures
-     "this run's, byte for byte"; readme-captures green there and since.
-     On the way: `just readme-captures` could not run on a clean machine
-     since 86fffa1 (2026-11-04): it imports culprit_model (pydantic) under
-     --no-project; now `uv run --project api`. --check diffed clipped
-     against unclipped lines; now lines as drawn. A comment about Windows'
-     SO_REUSEADDR was mutation-tested, survived, and was removed.
-  3. `just --list`, F44-080 (8660b6d). All 58 public recipes carry a
-     [doc("...")] summary; three comment blocks moved to their own
-     recipes. scripts/tests/test_justfile_summaries.py (CI has no `just`).
-     Red: 58 recipes without a summary; mutations red (a summary removed;
-     "directly.").
-  4. Q54, Q55, F44-133 (d4528cd, 0bdb091, 35c8c47, 1f4e00a).
-     Q54: deploy copies scripts/backup.sh and restore.sh to
-     ~/culprit/scripts/; held by scripts/tests/test_deploy_copies.py, red
-     on today's job. The job changed, never run. INSTALL, UPGRADING and
-     LIMITS give the VM's command.
-     Q55: GET /health answers {"status": "ok"} alone; GET /version
-     (require_auth) answers version and commit; --version unchanged. Red:
-     /health gave the commit unsigned, /version 404 (3 failed).
-     F44-133 (ruled 2026-12-09): the first e2e step signed in as admin and
-     the agent's test then met the login limit (429, run 48070977669
-     attempt 1). Now the signed-in read is in agent_e2e_test.go, with the
-     admin session it already holds (CULPRIT_E2E_COMMIT from `just
-     agent-e2e`); scripts/check_api_version.py signs in nowhere (/health
-     status alone; /version 401 unsigned). Red: test_the_step_signs_in_
-     nowhere on the committed script, which POSTed /auth/login. The limit
-     is unchanged. New step "The job's sign-ins, against the limit"
-     (scripts/count_sign_ins.py, always): every POST /auth/login from the
-     api's access log, with the most in any 60 s; fails on a 429 or on
-     more than ten; its tests red on a mutation to the limit. Counted in
-     CI: run 48283002680, e2e (none) 14 sign-ins, at most 10 in 60 s;
-     e2e (stub) 21, at most 9. Run 48287224178: (none) 14, at most 9;
-     (stub) 21, at most 9. None refused. See Q60.
-     On the way: backup-restore refused a second backup.sh block in
-     UPGRADING (now inline); the README and GUIDE quote CI's self-check
-     figures (1,946 facts, 803 subjects, 704 unverifiable).
-  5. F44-130 (994bbb0). The rule already counted bytes; nothing held it.
-     test_the_rule_counts_utf8_bytes_not_characters: "é" * 16 (32 bytes)
-     accepted, 31 bytes in 16 characters refused saying "31 bytes". Red by
-     the failing case named: the rule counting characters fails it, and
-     the other four tests pass. Restored: 5 passed.
-  6. F44-131 (43ac92b). An absolute extract.components{}.root (a leading /
-     or \, or a drive letter, on any machine) is refused when the manifest
-     is read, in both readers, with "... is absolute; a root is relative to
-     the directory culprit.yaml is in". Test first, in the shared fixture:
-     four structural cases in shared/tests/manifest_corpus.json (three
-     refused, a relative control); red in both readers (3 differ each).
-     Message tests in both languages, red on the committed readers. LIMITS
-     says a command expands no variable and a root is taken as written;
-     MANIFEST and UPGRADING follow.
-
-F44-132, MEASURED ONLY (../audit-44/b6b2/f132/: count.py, runs.json, counts.txt)
-  Every CI/CD run created since 2026-11-26: 48 runs, 196 fault-library
-  jobs, every attempt; 187 logs read, 9 unavailable (runs 48060562621 x4,
-  47875067592 x4, 47871416079 x1). One failed fault-library job: run
-  48070977669 attempt 1, job 147493619965, fault-library (4),
-  n-plus-one-shared.
-  Verify verdicts: verified 468, not_resolved 187, inconclusive 142,
-  changed_underneath 47, regressed 47. Of the 142, 141 are the three cases
-  that expect it on every run (auth-audience-ungranted,
-  latency-unbudgeted, verify/no-change-named: 47 each); the other is that
-  one n-plus-one-shared.
-  Latency readings: measured 187 fail and 187 pass, as the cases expect;
-  at verify 1,027 pass, 278 fail (the wrong-fix cases, as expected) and 1
-  inconclusive: the same job's GET /products/details, slowest 25.9 ms of
-  50 against a p95 budget of 25 ms (with 50 samples a pass needs the
-  slowest within the budget). The 93 passing readings of that route in
-  that case: slowest at most 15.8 ms, median 5.7 ms. Raised as Q59.
-  Nothing changed in the judge, the demo, the budgets or results.json.
-  The fault library did not go red again in this run.
+DECISION 2, Q59: STOPPED (VERIFIED; evidence ../audit-44/b7/q59/ranks.txt)
+  The ruling: n-plus-one-shared's verify readings take the smallest sample
+  count at which the judge's own upper rank is below the count, computed
+  from UpperRank; the judge unchanged; every other case unchanged.
+  Computed with model.UpperRank(n, 95), the judge's own function, in a
+  throwaway test (removed): UpperRank(n, 95) = n for n = 45 to 52, and the
+  smallest n with UpperRank(n, 95) < n is 77 (upper rank 76, lower 71).
+  At every n from 45 to 76, a pass needs every sample within budget.
+  77 cannot be configured today, by three rules:
+  - cli/internal/model/latency.go:36-38: LatencyMaxRequests = 50, "the
+    most requests one latency reading may record: the probe's hard cap";
+    validation refuses "requests %d is over the cap" and planned above it
+    (latency.go:214-224). Python's twin is the same
+    (shared/culprit_model/latency.py:79, 276, 288).
+  - cli/internal/probe/latency_probes.go:20-28: "A latency probe must not
+    become load (§0.4). So: a fixed number of requests — 50 for a p95
+    budget, 20 for a p50 — and never more than LatencyMaxRequests, enforced
+    here, not configured"; :178 clamps to it.
+  - PROBES.md:151 ("GET only, one fixed count") and LIMITS.md:3362 say so
+    to users.
+  So a verify reading of 77 is refused by the judge as a shape error, and
+  the probe cannot be asked for one. Q61.
 
 RISKS
-  - Q60: the e2e job's sign-ins sit at the limit with no margin.
-  - A VM deployed before this batch has no backup scripts until its next
-    deploy.
-  - GET /version accepts any role; only the unit test shows a member.
+  - Until Q61 is ruled, n-plus-one-shared can go inconclusive as it did
+    once in 187 logs (F44-132); the fault library is unchanged.
 
-LOCAL GATES before each push, one at a time, foreground: just lint 0 (one
-  commit was made on a red lint, 994bbb0's first form, and amended before
-  any push); just typecheck 0 (one failure, fixed and amended before the
-  push) and frontend tsc -b 0; self-check "No divergences", 1942 facts
-  across 801 subjects here (CI: 1,946 and 803); scripts tests 904 passed,
-  6 skipped. The fault library was not run locally; backup-restore,
-  documented-paths and the e2e jobs ran in CI only.
+LOCAL GATES before the push, one at a time, foreground: just lint 0; just
+  typecheck 0 and frontend tsc -b 0; self-check "No divergences", 1942
+  facts across 801 subjects (it outran the tool's 10-minute limit and
+  finished in the background; nothing else ran meanwhile). The fault
+  library was not run locally.
 
 CI (/ci)
-  commit   43ac92b (every decision)
-  run      48287224178  https://github.com/Josh-Heath123/Culprit/actions/runs/48287224178
-  conclusion success: 24 jobs success, 4 skipped (screens, publish,
-  build / publish, deploy, as on every pull request). readme-captures
-  green: all three captures this run's, byte for byte, on Linux. Both e2e
-  jobs, backup-restore, field-trial, documented-paths and self-check
-  green. The fault library's "committed results are this run's": success
-  in all four shards.
-  Tested: the merge result. origin/main is 8b4eb8f, already in the branch.
-  Red on the way: 48058888423 (pydantic under --no-project) and
-  48065817801 (two backup blocks; the self-check figures), each fixed in
-  its own commit; 48060562621 and 48068502519, readme-captures on diff.svg
-  (Q58, fixed by 4d79186); 48070977669 attempt 1, fault-library (4) (job
-  147493619965, F44-132) and e2e (none) (the 429, F44-133), rerun once,
-  before the ruling asked for a record first; both passed.
-  The report's own commit is checked by /ci (checks, alerts) before the
-  PR is marked ready.
+  commit   d6e7596 (the review), then this report's commit
+  run      48517697297  https://github.com/Josh-Heath123/Culprit/actions/runs/48517697297
+  conclusion success, as in step 0. Tested: the merge result.
+  The report's own commit is run by /ci too; the PR stays a draft on Q61.
 ```
 
 ## §6. Escalate to the architecture session when
