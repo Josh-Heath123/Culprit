@@ -12,7 +12,8 @@ the phase ledger; §5 the last run report. This file describes the repository;
 the handoff describes where the work is. If they disagree, the handoff wins.
 
 - **Current phase:** 44, batch 7 (legacy retirement) — on branch
-  `phase-44-b7`, from `ff04a97`; not started. Brief: the
+  `phase-44-b7`, from `ff04a97`; awaiting decision (Q61), PR #93
+  a draft. Brief: the
   field-readiness plan's §6.
 - **Plan of record:** `docs/FIELD_READINESS_PLAN.md` (Phase 44), after
   `docs/DELIVERY_PLAN.md` (40–43), `docs/PERFORMANCE_PLAN.md` (36–39) and
