@@ -1673,14 +1673,31 @@ F44-131  An absolute component root is joined to culprit.yaml's directory
   `<manifest dir>/srv/app`. docs/MANIFEST.md says roots are relative; nothing
   refuses one that is not. The runbook works round it with a relative path.
   Area: manifest. Batch 6b, continued.
+
+F44-132  The fault library's n-plus-one-shared can go inconclusive on one
+         slow sample
+  Severity: S3 · Evidence: VERIFIED · Shown by: run 48070977669 attempt 1, job
+  147493619965: verify's re-measured GET /products/details had its slowest of
+  50 samples at 25.9 ms against a 25 ms budget (median 5.7 ms over the route's
+  93 passing readings), so the judge answered inconclusive where the case
+  expects verified. Measured as ruled: once in 48 runs since 2026-11-26.
+  Area: tests (D6). Batch 7, under Q59.
+
+F44-133  The e2e (none) job met the login limit
+  Severity: S3 · Evidence: VERIFIED · Shown by: run 48070977669 attempt 1:
+  agent_e2e_test.go:55, admin login 429, after batch 6b's /version step added
+  a sign-in. Fixed in batch 6b, continued (the step reuses a session; a step
+  counts sign-ins). The browser journeys still reach 10 of 10 in a minute:
+  batch 7, under Q60.
 ```
 
-Every number from F44-001 to F44-131 is used once; numbers follow the
+Every number from F44-001 to F44-133 is used once; numbers follow the
 order the findings were drafted, so a few S3 and S4 entries sit out of
 numeric order in their block. F44-093 was added in batch 3, F44-094
 and F44-095 by the review of batch 4, F44-096 to F44-128 by batch 5's
 screens, F44-129 by the review of batch 5, F44-130 by the review of
-batch 6a, and F44-131 by the review of batch 6b's first part.
+batch 6a, F44-131 by the review of batch 6b's first part, and F44-132
+and F44-133 by the review of batch 6b, continued.
 
 ### Coverage record
 
@@ -2935,6 +2952,140 @@ decisions 5 to 8 of the brief above, with Q57 ruled, and F44-131. Branch
   fail;
 - change the fault library's expectations: if an outcome changes, stop and
   raise it;
+- publish, release or deploy anything beyond what `main`'s push run already
+  does, or touch the ruleset.
+
+### Review of batch 6b, continued — merged as `ff04a97` (PR #92), 2026-12-10
+
+**Signed off.** The README's three captures are now held by CI byte for byte,
+every recipe says what it does, deploy carries the backup scripts, `/health`
+no longer tells anyone which commit runs, and two small rules (bytes, absolute
+roots) are held by tests. Batch 6, documentation and the first run, is
+complete.
+
+**CI.** Read by id from GitHub's API:
+- 48289728759 on `f0d65cd` (the merge result): no job failed; the fault
+  library unchanged in all four shards; no alert open.
+- **Run 48070977669, attempt 1,** had two red jobs on the report's first
+  commit. Each is now a finding: F44-132 (the fault library) and F44-133 (the
+  login limit). The rerun that followed was diagnosis, recorded, not a fix.
+- `main`'s push run 48051580007 on `8b4eb8f`: success; read by this batch's
+  step 0. `main`'s push run 48513686732 on `ff04a97`: read by batch 7's step
+  0.
+- **Every commit is Verified** by GitHub's API (15 of 15), and `7f5f26f`'s
+  tree is exactly the review patch's.
+
+**Verified here,** on `ff04a97`:
+- `go test ./internal/extract/`: ok.
+- **Mutations of its own, each red and restored:** the Go reader forgetting
+  drive letters; the Python reader forgetting a leading backslash; the diff
+  capture inheriting the machine's whole environment again.
+
+**The run's decisions, accepted:**
+- Q58 as ruled: eight names, the same on every machine; `diff.svg` re-rendered
+  and equal on Linux.
+- F44-133 fixed without touching the limit, and a step that counts the job's
+  sign-ins and fails on a 429 or more than 10 in a minute.
+- F44-130 was already right in the code and untested; it is tested now.
+- F44-132 measured as ruled, with nothing changed: one unexpected inconclusive
+  in 187 readable fault-library logs.
+- The slips the run reported (a commit made with lint red, one with typecheck
+  red) were amended before any push, so the remote never held them.
+
+**Rulings:**
+- **Q59: more samples for that case (option a).** The latency judge's ranks
+  come from the exact binomial for the sample count (`model/latency.go`), so
+  with 50 samples a pass needs every one within budget, and with more it
+  tolerates a slow one. The judge is right and stays as it is; the case
+  changes, as Q39 said. n-plus-one-shared's verify readings take the smallest
+  sample count at which the judge's own upper rank is below the count, so one
+  slow sample cannot hold the bound. That count is computed from `UpperRank`,
+  not chosen, and every other case is unchanged. `results.json` changes in
+  that case's sample counts only, by this ruling. A wider budget (b) would
+  test the fixture's headroom, which C1 forbids, and accepting inconclusive
+  (c) would weaken the check.
+- **Q60: the browser journeys sign in once (option a).** They reuse one
+  signed-in session (Playwright's storage state), so the job's sign-ins stay
+  well inside the limit. The limit is unchanged, and the counting step stays.
+
+**Batch 7's prerequisite, checked here: what the owner's Claude Code setup
+relies on.** In the repository's `.claude/`:
+- `hooks/capture_ai_change.sh` runs after every shell command and, when
+  `AGENT_AUTOMATION_TOKEN` is set, posts each commit to `POST
+  /ai-change-records`, the engineering memory batch 7 retires. Without the
+  token it skips quietly, so removing the endpoint breaks no session. It
+  retires with the endpoint, and `settings.json` loses its entry.
+- `launch.json` starts the ingest gateway; that entry goes.
+- `rules/database.md`, `rules/determinism.md` and the three agents name legacy
+  modules; they are corrected to what remains.
+- The owner's own configuration outside the repository is not visible from
+  here. If he ever added the Python MCP server (`mcp_server/`) to a client
+  himself, the entry stops working when the server goes; Culprit's MCP is
+  `culprit mcp`.
+
+### Batch 7 — legacy retirement (brief, 2026-12-10)
+
+**Findings:** F44-025, -026, -027, -028, -029, -038 and -077; F44-132 under
+Q59; F44-133's remainder under Q60. The owner decided on 2026-11-23: retire.
+Code, routes, screens, jobs and the Python MCP server go; **stored data
+stays**: no table, row or migration is dropped or edited. Branch
+`phase-44-b7`, from `origin/main`; its first commit is this review.
+
+**Decided:**
+1. **Step 0.** Confirm `main`'s push run 48513686732 on `ff04a97` by id. Then
+   any Dependabot pull request open when the branch is cut. `/ci` before
+   decision 2.
+2. **Q59,** as ruled. Show the computed sample count from `UpperRank`, a test
+   of the judge with that count and one sample over budget giving pass, and
+   the case configured with it. Red first: the same test at 50 samples.
+3. **Q60,** as ruled. The counting step shows the job's peak below 10 in a
+   minute.
+4. **The inventory, before anything is deleted.** In the report: every module,
+   route, worker job, screen, image, compose service, CI job, recipe,
+   environment key, import contract and document line that belongs to the five
+   legacy surfaces, each found by `git grep` of its callers, and what the
+   diagnostic product reads from each, which must be nothing.
+   - **If the diagnostic product reads anything on the list, stop and raise
+     it.** Investigations, verifications, readings, captures, the model and
+     agents stay; so do Redis and arq, which the narrator's jobs use.
+   - The service registry and its keys (`settings/services`) are on the list
+     only if they serve the ingest gateway alone; say which.
+5. **Incidents, postmortems and the change links (F44-025, -026, -038).**
+   Routes, screens, navigation, hooks, worker jobs and their tests go.
+   Deploy's health check moves to `/health`.
+6. **Engineering memory and the Python MCP server (F44-027, -077),** with the
+   `.claude/` hook and its `settings.json` entry, `AGENT_AUTOMATION_TOKEN` if
+   nothing else uses it, and the `mcp_server` image from build and publish.
+7. **Anomaly detection (F44-028).**
+8. **The ingest gateway and Redis Streams (F44-029),** with the quickstart's
+   promise of an incident; `.claude/launch.json`'s entry.
+9. **What stays, held.**
+   - Every retired table keeps its ORM definition where the schema-drift check
+     needs it, in a module that says so and that no code path imports.
+   - A test lists every table in the schema as used or retired-with-data, so a
+     new table has to be one or the other.
+   - `check-migration-round-trip` and the backup-restore job stay green: every
+     row comes back.
+10. **The record.**
+   - Import contracts for removed modules go with them, never loosened.
+   - `.claude/rules`, the agents, LIMITS, UPGRADING (what an upgrade leaves in
+     the database, and why), ARCHITECTURE, the README and the GUIDE say what
+     remains.
+   - The screens job, started by hand, renders the dashboard after retirement.
+     The report lists which of F44-096 to F44-128 closed because their screen
+     is gone, and which remain for batch 8.
+
+**Do NOT:**
+- drop, truncate or edit a table, a row, a role's grants or an applied
+  migration;
+- remove anything the diagnostic product reads, or Redis and arq;
+- change the remaining dashboard's look: batch 8 does that, with the owner;
+- change a verdict, what counts as evidence, or an exit code;
+- change the fault library's expectations beyond Q59's sample counts: if any
+  other outcome changes, stop and raise it;
+- weaken a gate to make its mutation test pass, or mark a test skipped or to
+  fail;
+- change a dependency beyond the Dependabot pull requests in step 0;
 - publish, release or deploy anything beyond what `main`'s push run already
   does, or touch the ruleset.
 

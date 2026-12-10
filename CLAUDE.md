@@ -11,9 +11,8 @@ its branch and whether the gates are green; §3 is the open-questions inbox; §4
 the phase ledger; §5 the last run report. This file describes the repository;
 the handoff describes where the work is. If they disagree, the handoff wins.
 
-- **Current phase:** 44, batch 6b, continued — on branch
-  `phase-44-b6b-2`, from `8b4eb8f`; awaiting sign-off, PR #92
-  (Q59, Q60 open, not blocking). Brief: the
+- **Current phase:** 44, batch 7 (legacy retirement) — on branch
+  `phase-44-b7`, from `ff04a97`; not started. Brief: the
   field-readiness plan's §6.
 - **Plan of record:** `docs/FIELD_READINESS_PLAN.md` (Phase 44), after
   `docs/DELIVERY_PLAN.md` (40–43), `docs/PERFORMANCE_PLAN.md` (36–39) and
